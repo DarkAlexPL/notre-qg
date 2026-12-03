@@ -488,7 +488,7 @@ $("lform").onsubmit=async e=>{
   const {error}=await sb.auth.signInWithOtp({email:mail,options:{emailRedirectTo:location.origin+location.pathname}});
   $("lmsg").textContent=error?"Envoi impossible pour le moment, réessaie dans une minute.":"C'est envoyé ! Ouvre l'e-mail et touche le lien pour te connecter.";
 };
-$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch())return;e.preventDefault();mpOpen(a.dataset.sp)});
+$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch()||/Firefox|FxiOS/i.test(navigator.userAgent))return; /* Firefox = ton script Claude Espaces (Tampermonkey) s'en charge, comme sur PC */e.preventDefault();mpOpen(a.dataset.sp)});
 $("mp").onclick=e=>{const g=e.target.closest("[data-go]"),u=e.target.closest("[data-up]");
   if(g){mpPath.push(+g.dataset.go);mpRender()}else if(u){mpPath=mpPath.slice(0,+u.dataset.up);mpRender()}
   else if(e.target.closest("#mpBack")){mpPath.pop();mpRender()}else if(e.target.closest("#mpX")||e.target.closest("a.mp-card,a.mp-line"))mpClose()};
