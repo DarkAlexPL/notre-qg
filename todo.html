@@ -67,6 +67,28 @@ details{margin-top:6px}summary{cursor:pointer;font:700 20px Kalam,cursive;color:
 .toast button{background:none;border:0;color:#fff;font:800 15px Nunito,sans-serif;text-decoration:underline;cursor:pointer}
 @media(prefers-reduced-motion:no-preference){li.t{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateX(-4px)}}}
 @media(max-width:600px){.sheet{padding:18px 12px 18px 42px}form.add{grid-template-columns:1fr}.add .btn{order:3;width:100%}.add .opts>*{flex:1 1 40%}}
+
+/* Animations To-do */
+@keyframes pop{0%{transform:rotate(-3deg) scale(1)}40%{transform:rotate(-3deg) scale(1.35)}100%{transform:rotate(-3deg) scale(1)}}
+@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes drop{from{opacity:0;transform:translateY(-10px) rotate(.4deg)}to{opacity:1;transform:rotate(.4deg)}}
+h1 mark{background-size:0 100%;background-repeat:no-repeat;animation:hl .8s .3s ease forwards}
+@keyframes hl{to{background-size:100% 100%}}
+h1{animation:write .7s ease both}
+form.add{animation:drop .5s .15s cubic-bezier(.2,.8,.2,1) both;transition:transform .25s,box-shadow .25s}
+form.add:hover,form.add:focus-within{transform:rotate(0) scale(1.01);box-shadow:0 16px 30px #1b22402a}
+li.t{transition:background .15s,transform .15s;border-radius:8px;padding-inline:6px}
+li.t:hover{background:color-mix(in srgb,var(--hl) 28%,transparent);transform:translateX(3px)}
+.chk{transition:transform .2s,background .2s}.chk:hover{transform:rotate(-3deg) scale(1.12)}
+.chk.on{animation:pop .35s ease}
+.tab{transition:transform .15s,background .2s,color .2s}.tab:hover{transform:translateY(-2px) rotate(-1deg)}
+.tab:active,.btn:active{transform:scale(.94)}
+.btn{transition:transform .15s,filter .2s}.btn:hover{filter:brightness(1.15)}
+.x{transition:transform .2s,color .2s}.x:hover{transform:rotate(90deg) scale(1.15)}
+.back{transition:transform .2s}.back:hover{transform:translateX(-4px)}
+.who,.due{transition:transform .2s}li.t:hover .who,li.t:hover .due{transform:rotate(-2deg) scale(1.05)}
+.sheet{animation:drop .45s cubic-bezier(.2,.8,.2,1) both}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}h1 mark{background-size:100% 100%}}
 </style>
 </head>
 <body>

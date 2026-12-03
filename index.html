@@ -113,6 +113,28 @@ details{padding:4px 14px}summary{cursor:pointer;color:var(--mute);font-weight:60
 @media(prefers-reduced-motion:no-preference){li.t,a.tile{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
 @media(prefers-reduced-motion:reduce){.note-card{transform:none}.bar i{transition:none}}
 @media(max-width:600px){form.add{grid-template-columns:1fr}.add .btn{order:3;width:100%}.add .opts>*{flex:1 1 40%}.tab{font-size:14px;padding:9px 6px}.av{width:40px;height:40px}}
+
+/* Animations QG */
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes sway{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.8deg)}}
+@keyframes glow{0%,100%{background-position:0% 0%}50%{background-position:100% 30%}}
+.band{background-size:140% 140%;animation:glow 14s ease-in-out infinite}
+.av{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.av.a{animation:float 4s ease-in-out infinite}.av.l{animation:float 4s ease-in-out 2s infinite}
+.duo:hover .av.a{transform:translateX(-4px) rotate(-8deg) scale(1.08)}.duo:hover .av.l{transform:translateX(4px) rotate(8deg) scale(1.08)}
+body:not(.ready) .note-card,body:not(.ready) .search,body:not(.ready) a.tile,body:not(.ready) a.chip{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+body:not(.ready) a.tile:nth-child(2){animation-delay:.06s}body:not(.ready) a.tile:nth-child(3){animation-delay:.12s}body:not(.ready) a.chip:nth-child(n){animation-delay:.15s}
+.note-card{transition:transform .3s,box-shadow .3s}.note-card:hover{animation:sway 1.6s ease-in-out infinite;box-shadow:0 20px 50px #1d163833}
+a.tile{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+a.tile:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 18px 40px #1d163826}
+a.tile .ic{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}a.tile:hover .ic{transform:scale(1.15) rotate(-6deg)}
+a.tile .go{transition:transform .2s}a.tile:hover .go{transform:translateX(5px);color:var(--ink)}
+a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:hover{transform:translateY(-3px) scale(1.05);box-shadow:0 10px 22px #1d163822}
+.me button,.nav button,.nav a,.btn,.nbtn,.out{transition:transform .15s,background .2s,color .2s}
+.me button:hover,.nav a:hover,.nav button:hover,.out:hover{transform:translateY(-1px)}
+.me button:active,.nav button:active,.btn:active,.nbtn:active,a.tile:active,a.chip:active{transform:scale(.95)}
+.search{transition:box-shadow .2s,transform .2s}.search:focus-within{transform:scale(1.01);box-shadow:0 10px 30px #1d16381f}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -361,6 +383,7 @@ $("logout").onclick=async()=>{await sb.auth.signOut();user=null;tasks=[];show()}
   const {data}=await sb.auth.getSession();
   await onUser(data.session?data.session.user:null);
   sb.auth.onAuthStateChange((ev,s)=>{const u=s?s.user:null;if((u&&u.id)!==(user&&user.id))onUser(u)});
+  setTimeout(()=>document.body.classList.add("ready"),1200);
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 }
