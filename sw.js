@@ -1,5 +1,5 @@
 // Service worker : appli installable, fichiers du site réseau d'abord (les mises à jour arrivent tout de suite)
-const CORE = 'qg-core-v10';
+const CORE = 'qg-core-v11';
 const FILES = ['./', './index.html', './todo.html', './manifest.webmanifest', './config.js', './icon-180.png', './icon-192.png', './icon-512.png', './favicon.png', './icon-maskable-192.png', './icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CORE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CORE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
