@@ -67,6 +67,15 @@ a.tile[style*="--alex"] .ic,a.tile[style*="--alex"] .tag{background:var(--alex-f
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px;margin-top:6px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .go{margin-left:auto;color:var(--mute);font-size:22px;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+#sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sh-back{position:absolute;inset:0;background:#0008;animation:shf .2s}
+.sh-panel{position:relative;width:min(560px,100%);max-height:80vh;overflow:auto;background:var(--card);border-radius:24px 24px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0006;animation:shu .25s cubic-bezier(.2,.8,.2,1)}
+.sh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.sh-head h3{margin:0;font-size:19px}
+.sh-x{width:40px;height:40px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font-size:22px}
+.sh-list{display:flex;flex-direction:column;gap:8px}
+a.sh-it{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:12px 16px;border-radius:14px;background:var(--soft);color:var(--ink);text-decoration:none;font-weight:500}
+a.sh-it span{color:var(--mute);font-size:20px}
+@keyframes shu{from{transform:translateY(100%)}}@keyframes shf{from{opacity:0}}
 a.chip{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);background:var(--card);border-radius:14px;padding:8px 14px;min-height:44px;font-weight:500;box-shadow:0 2px 10px #1d16380d}
 .none{color:var(--mute);text-align:center;padding:24px}
 /* to-do */
@@ -171,6 +180,7 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
     </div>
     <label class="search card"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="Chercher une appli ou un espace…" aria-label="Rechercher"></label>
     <div id="tiles"></div>
+    <div id="sheet" hidden><div class="sh-back"></div><div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sheetT"><div class="sh-head"><h3 id="sheetT"></h3><button type="button" class="sh-x" aria-label="Fermer">×</button></div><div id="sheetL" class="sh-list"></div></div></div>
   </section>
 
   <!-- Tâches -->
@@ -212,6 +222,12 @@ const APPS=[
   ["🍳","Recettes rééquilibrage","Idées de repas équilibrés.","both","https://claude.ai/artifact/2w6kJpjXD6eUsvskt25XsN"]
  ]]
 ];
+const PROJECTS=[["Espace - Alex / Quotidien","01a1a1d9-6723-77be-bf18-c60602eb34bf"],["Espace - Alex / Alternance","01a21413-2656-7436-82cf-ff99505372ef"],["Espace - Alex / Euridis","01a1200a-51cf-7412-ad48-f28e5440057f"],["Espace - Alex / CV + LinkedIn / CV","01a1eb7e-38fe-77d1-a673-c0c2c3669c55"],["Espace - Alex / CV + LinkedIn / LinkedIn","01a1eb7e-5b89-7602-a840-9a22eacb31e7"],["Espace - Alex / Projets / Perso","01a10c59-1b97-72e4-998e-a4dffe3e2b67"],["Espace - Alex / Projets / Pro / ZANTE","01a21489-edeb-7586-a8e5-7f6b0db03bc5"],["Espace - Alex / Projets / Pro / Clients","01a2148a-3995-717d-86bd-e592d80dbd58"],["Espace - Alex / Tech & outils","01a1d215-aaa3-73e7-ac68-c5291015425f"],["Espace - Léna / Santé","01a1eb5b-a6e5-7305-ad0b-03ac58f3073f"],["Espace - Léna / Euridis","01a1eb5b-ee59-77c0-9070-22edd5348863"],["Espace - Léna / Euridis / Grand Oral Decathlon","01a21412-75cd-7745-ac36-f202cc1dc051"],["Espace - Léna / Euridis / TNI","01a21412-ce5b-71b0-b862-ef2d372be1d8"],["Espace - Léna / Inetum","01a1eb5c-1137-7433-993c-08dcec332847"],["Espace - Léna / Autre","01a1eb5c-3725-70d1-841a-180c4d4dfc65"],["Voyage / Alex","01a21403-d7cf-71be-a59a-eb9451bdbbf2"],["Voyage / Léna / Londres","01a1eb60-58de-75a9-a5e8-fff666a85f6f"],["Voyage / Léna & Alex / Japon","01a21403-840b-73e6-95a5-225ce16e1bbe"],["Bonne Santé - Léna & Alex","01a0fc4f-25b8-750c-b9cd-37cf207ecb39"],["Bonne Santé - Léna & Alex / Alimentation","01a1eb7e-142d-74d2-91e7-42961af024c0"],["Bonne Santé - Léna & Alex / Salle","01a1eb7d-ef7a-77f8-ba02-84ded95aa658"],["Agent IA Vinted - Léna & Alex","01a19d24-c3ec-7723-8776-5cbefd52f9f8"],["Agent IA Vinted - Léna & Alex / Hors agent","01a1eb7d-9cfb-760e-b020-4e55d85e74da"]];
+/* Sur téléphone, pas de Tampermonkey : le raccourci ouvre une liste des projets réels de l'espace */
+const touch=()=>matchMedia("(hover:none)").matches;
+function openSheet(prefix,name){const l=PROJECTS.filter(([n])=>n===prefix||n.startsWith(prefix+" / "));$("sheetT").textContent=name;
+  $("sheetL").innerHTML=l.map(([n,id])=>`<a class="sh-it" href="https://claude.ai/project/${id}" target="_blank" rel="noopener">${esc(n===prefix?"Page principale":n.slice(prefix.length+3))}<span aria-hidden="true">›</span></a>`).join("");
+  $("sheet").hidden=false}
 const SPACES=[["flag:jp","Espace Alex","Espace - Alex","alex"],["🌸","Espace Léna","Espace - Léna","lena"],["✈️","Voyage","Voyage","both"],["🥗","Bonne Santé","Bonne Santé - Léna & Alex","both"],["🛍️","Agent IA Vinted","Agent IA Vinted - Léna & Alex","both"]];
 const CATS=[["urgent","🔥 Urgent"],["prio","📌 Priorité"],["rdv","📅 Rendez-vous & appels"],["etudes","🎓 Études"],["permis","🚗 Code & permis"],["pro","💼 Pro & alternance"],["papiers","🧾 Papiers & argent"],["famille","👨‍👩‍👧 Famille & proches"],["rapide","⚡ Rapide à faire"],["sante","🩺 Santé"],["sport","💪 Sport & bien-être"],["repas","🍳 Repas & recettes"],["maison","🏠 Maison"],["menage","🧹 Ménage & rangement"],["courses","🛒 Courses"],["vinted","🛍️ Vinted"],["tech","📱 Tech & appareils"],["voyage","✈️ Voyages"],["events","🎉 Événements & anniversaires"],["cadeaux","🎁 Idées cadeaux"],["sorties","🍿 Sorties & films"],["apprendre","📚 Lire & apprendre"],["projet","🛠️ Projet en cours"],["idees","💡 Idées & envies"],["loisir","🎮 Loisir"]];
 
@@ -260,7 +276,7 @@ function renderTiles(){
     html+=`${head}<div class="grid" style="margin-top:12px">${l.map(([i,t,d,w,u])=>`<a class="tile" href="${esc(u)}" target="_blank" rel="noopener" style="--c:var(--${w})"><span class="ic" aria-hidden="true">${i}</span><span><span class="tt">${esc(t)}</span><span class="td">${esc(d)}</span><span class="tag">${esc(WHO[w])}</span></span><span class="go" aria-hidden="true">›</span></a>`).join("")}</div>`;
   }
   const sp=SPACES.filter(([i,n,p,w])=>rank(w)<2&&hit(n,"claude espace projet")).sort((a,b)=>rank(a[3])-rank(b[3]));
-  if(sp.length){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${sp.map(([i,n,p,w])=>`<a class="chip" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
+  if(sp.length){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${sp.map(([i,n,p,w])=>`<a class="chip" data-sp="${esc(p)}" data-n="${esc(n)}" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
   $("tiles").innerHTML=any?html:`<p class="none">Rien ne correspond à « ${esc($("q").value.trim())} ».</p>`;
 }
 $("q").oninput=renderTiles;
@@ -379,6 +395,8 @@ $("lform").onsubmit=async e=>{
   const {error}=await sb.auth.signInWithOtp({email:mail,options:{emailRedirectTo:location.origin+location.pathname}});
   $("lmsg").textContent=error?"Envoi impossible pour le moment, réessaie dans une minute.":"C'est envoyé ! Ouvre l'e-mail et touche le lien pour te connecter.";
 };
+$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch())return;e.preventDefault();openSheet(a.dataset.sp,a.dataset.n)});
+$("sheet").onclick=e=>{if(e.target.closest(".sh-x")||e.target.classList.contains("sh-back")||e.target.closest(".sh-it"))$("sheet").hidden=true};
 $("logout").onclick=async()=>{await sb.auth.signOut();user=null;tasks=[];show()};
 
 (async()=>{
