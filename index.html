@@ -130,6 +130,7 @@ details{padding:4px 14px}summary{cursor:pointer;color:var(--mute);font-weight:60
 .login input{width:100%;margin-bottom:10px}
 .login .btn{width:100%}
 .ids{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.ids button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border-radius:16px;border:2px solid var(--line);background:var(--soft);color:var(--ink);font:600 16px Outfit,sans-serif;cursor:pointer}.ids button[aria-checked=true]{border-color:var(--both);background:color-mix(in srgb,var(--both) 14%,var(--card))}.ids .av{width:46px;height:46px;border-color:transparent}
+.pwf{position:relative}.pwf input{padding-right:52px}.eye{position:absolute;right:6px;top:5px;width:40px;height:40px;border:0;border-radius:10px;background:none;font-size:18px;cursor:pointer;opacity:.6}.eye[aria-pressed=true]{opacity:1}
 .linkbtn{display:block;margin:12px auto 0;border:0;background:none;color:var(--mute);font:500 14px Outfit,sans-serif;text-decoration:underline;cursor:pointer}
 .msg{font-size:14px;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#17152a;color:#fff;border-radius:16px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px #0005;max-width:calc(100% - 24px);z-index:9}
@@ -179,14 +180,14 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
   <section id="v-login" class="card login" hidden>
     <h2 style="margin:0;color:var(--ink);font-size:20px">Connexion</h2>
     <p>Qui se connecte ? Notre QG est réservé à Alex et Léna.</p>
-    <form id="lform"><div class="ids" role="radiogroup" aria-label="Identifiant"><button type="button" role="radio" data-id="alex" aria-checked="false"><span class="av a" aria-hidden="true">A</span>Alex</button><button type="button" role="radio" data-id="lena" aria-checked="false"><span class="av l" aria-hidden="true">L</span>Léna</button></div><input id="lmail" type="text" autocomplete="username" hidden><input id="lpass" type="password" required placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe"><button class="btn" type="submit">Se connecter</button></form>
+    <form id="lform"><div class="ids" role="radiogroup" aria-label="Identifiant"><button type="button" role="radio" data-id="alex" aria-checked="false"><span class="av a" aria-hidden="true">A</span>Alex</button><button type="button" role="radio" data-id="lena" aria-checked="false"><span class="av l" aria-hidden="true">L</span>Léna</button></div><input id="lmail" type="text" autocomplete="username" hidden><div class="pwf"><input id="lpass" type="password" required placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe"><button type="button" class="eye" data-eye="lpass" aria-label="Afficher le mot de passe" aria-pressed="false">👁️</button></div><button class="btn" type="submit">Se connecter</button></form>
     <p class="msg" id="lmsg" role="status"></p>
   </section>
 
   <section id="v-pw" class="card login" hidden>
     <h2 style="margin:0;color:var(--ink);font-size:20px">🔑 Mon mot de passe</h2>
     <p>Choisis un mot de passe pour te connecter sans e-mail sur tes autres appareils et navigateurs (8 caractères minimum).</p>
-    <form id="pwform"><input id="pw1" type="password" minlength="8" required placeholder="Nouveau mot de passe" autocomplete="new-password" aria-label="Nouveau mot de passe"><input id="pw2" type="password" minlength="8" required placeholder="Confirme le mot de passe" autocomplete="new-password" aria-label="Confirmation"><button class="btn" type="submit">Enregistrer</button></form>
+    <form id="pwform"><div class="pwf"><input id="pw1" type="password" minlength="8" required placeholder="Nouveau mot de passe" autocomplete="new-password" aria-label="Nouveau mot de passe"><button type="button" class="eye" data-eye="pw1" aria-label="Afficher le mot de passe" aria-pressed="false">👁️</button></div><div class="pwf"><input id="pw2" type="password" minlength="8" required placeholder="Confirme le mot de passe" autocomplete="new-password" aria-label="Confirmation"><button type="button" class="eye" data-eye="pw2" aria-label="Afficher le mot de passe" aria-pressed="false">👁️</button></div><button class="btn" type="submit">Enregistrer</button></form>
     <p class="msg" id="pwmsg" role="status"></p>
     <button type="button" class="linkbtn" id="pwclose">Fermer</button>
   </section>
@@ -503,6 +504,7 @@ $("lform").onsubmit=async e=>{
   const {error}=await sb.auth.signInWithPassword({email:mail,password:pass});
   $("lmsg").textContent=error?"Mot de passe incorrect.":"";
 };
+document.addEventListener("click",e=>{const b=e.target.closest(".eye");if(!b)return;const i=$(b.dataset.eye),on=i.type==="password";i.type=on?"text":"password";b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",on?"Masquer le mot de passe":"Afficher le mot de passe");b.textContent=on?"🙈":"👁️"});
 $("pwbtn").onclick=()=>{$("v-pw").hidden=!$("v-pw").hidden;$("pwmsg").textContent="";if(!$("v-pw").hidden){$("v-pw").scrollIntoView({behavior:"smooth",block:"center"});$("pw1").focus()}};
 $("pwclose").onclick=()=>{$("v-pw").hidden=true};
 $("pwform").onsubmit=async e=>{
