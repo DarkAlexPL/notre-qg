@@ -85,6 +85,7 @@ a.tile[style*="--alex"] .ic,a.tile[style*="--alex"] .tag{background:var(--alex-f
 .mp-sub{font-size:13px;color:#cfcfcf;font-weight:600;margin-top:2px}
 #mpExtra{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 a.mp-line{display:block;text-align:center;padding:16px;border-radius:14px;border:1px dashed #444;color:#fff;text-decoration:none;font-weight:600}
+.mp-when{color:#a08a7a;font-size:12.5px}
 @keyframes mpf{from{opacity:0}}
 a.chip{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);background:var(--card);border-radius:14px;padding:8px 14px;min-height:44px;font-weight:500;box-shadow:0 2px 10px #1d16380d}
 .none{color:var(--mute);text-align:center;padding:24px}
@@ -192,7 +193,7 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
     <div id="tiles"></div>
     <div id="mp" hidden role="dialog" aria-modal="true" aria-label="Mes projets"><div class="mp-wrap">
       <div class="mp-top"><button type="button" id="mpBack" class="mp-btn" aria-label="Retour">←</button><nav id="mpCrumb" class="mp-crumb"></nav><button type="button" id="mpX" class="mp-btn" aria-label="Fermer">✕</button></div>
-      <div class="mp-ban">📂 Choisis le projet à ouvrir dans Claude.</div>
+      <div class="mp-ban">📂 Choisis le projet à ouvrir dans Claude.<span id="mpWhen" class="mp-when"></span></div>
       <div id="mpGrid" class="mp-grid"></div>
       <div id="mpExtra"><a class="mp-line" href="https://claude.ai/new" target="_blank" rel="noopener">💬 Discussion libre (sans projet)</a><a class="mp-line" href="https://claude.ai/projects" target="_blank" rel="noopener">Tout afficher (comme avant)</a></div>
     </div></div>
@@ -281,18 +282,44 @@ const TREE={n:"Mes projets",k:[
    {n:"Japon",i:"flag:jp",c:"#c8102e",d:"Voyage au Japon de Léna et Alex : itinéraire, budget, réservations.",u:P("01a21403-840b-73e6-95a5-225ce16e1bbe")}]},
   ART("284ef0d8-a646-411b-b435-aed9c7a51954")]}
 ]};
+/* ===== Liste en direct : lue dans Supabase (table qg_projects, remplie par le script « QG – Sync projets » sur claude.ai) ===== */
+const ARTF={"Espace - Alex":"60918fcd-727d-4b9c-86dc-5ae9bda6fdf4","Espace - Léna":"46d45b96-2178-4444-bf71-d2ce3187ab80","Voyage":"284ef0d8-a646-411b-b435-aed9c7a51954","Bonne Santé - Léna & Alex":"0a83bd9f-d6f9-4a0a-b6d2-8ad5e55086cb"};
+const GENERAL={"Agent IA Vinted - Léna & Alex":{n:"Agent IA",i:"🤖",d:"dis « Salut » pour lancer l'agent"},"Bonne Santé - Léna & Alex":{hide:true}};
+const FLAGS={londres:"gb","royaume-uni":"gb",angleterre:"gb",japon:"jp",tokyo:"jp",kyoto:"jp",osaka:"jp",france:"fr",paris:"fr",espagne:"es",barcelone:"es",madrid:"es",italie:"it",rome:"it",venise:"it",milan:"it",allemagne:"de",berlin:"de",portugal:"pt",lisbonne:"pt",porto:"pt",maroc:"ma",marrakech:"ma",cameroun:"cm",pologne:"pl","new york":"us","états-unis":"us",usa:"us",canada:"ca",montréal:"ca",grèce:"gr",athènes:"gr",croatie:"hr","pays-bas":"nl",amsterdam:"nl",belgique:"be",bruxelles:"be",suisse:"ch",corée:"kr","séoul":"kr",thaïlande:"th",bangkok:"th",chine:"cn",mexique:"mx",brésil:"br",turquie:"tr",istanbul:"tr",égypte:"eg",dubaï:"ae",irlande:"ie",dublin:"ie",norvège:"no",suède:"se",danemark:"dk",autriche:"at",vienne:"at",prague:"cz",budapest:"hu",australie:"au",islande:"is",tunisie:"tn",algérie:"dz",sénégal:"sn","côte d'ivoire":"ci",vietnam:"vn",indonésie:"id",bali:"id"};
+const STYLES=[["Hors agent","🧰","#adb5bd"],["Salle","🏋️","#ef476f"],["Alimentation","🍽️","#f4a261"],["Vinted","🛍️","#2a9d8f"],["Bonne Santé","🥗","#52b788"],["Santé","🩺","#52b788"],["Comment utiliser","💡","#e9c46a"],["CV","💼","#4895ef"],["LinkedIn","🔗","#0a66c2"],["Euridis","🎓","#9b5de5"],["Inetum","🏢","#3a86ff"],["Quotidien","🏠","#f4a261"],["Tech","🛠️","#4cc9f0"],["Projets","🚀","#d97757"],["Voyage","✈️","#00b4d8"],["À trier","❓","#adb5bd"],["Autre","🗂️","#8d99ae"],["Alternance","📈","#3d7dca"],["Perso","😊","#f2c230"],["Pro","💻","#5b6ee1"],["Client","🤝","#2bb39b"],["Applications","📁","#5b8def"]];
+const PAL=["#3d7dca","#2bb39b","#f2a03d","#e0465a","#8b5cf6","#18b2d8","#f07a3a","#52b788"];
+/* icônes et couleurs relevées sur l'écran du script, par chemin complet */
+const LOOK={},FDESC={};
+(function walk(nodes,base){for(const c of nodes){if(c.x||c.n==="Général"||c.n==="Agent IA")continue;const full=base?base+" / "+c.n:(c.sp||c.n);LOOK[full]={i:c.i,c:c.c};if(c.k){FDESC[full]=c.d;walk(c.k,full)}}})(TREE.k,"");
+function look(full,seg){if(LOOK[full])return LOOK[full];const f=FLAGS[seg.toLowerCase()];if(f)return{i:"flag:"+f,c:"#18b2d8"};
+  const st=STYLES.find(([w])=>full.includes(w));if(st)return{i:st[1],c:st[2]};let h=0;for(const ch of full)h=(h*31+ch.charCodeAt(0))|0;return{i:"📁",c:PAL[Math.abs(h)%PAL.length]}}
+function buildTree(list){const root={n:"Mes projets",k:[]},by={"":root};
+  const node=full=>{if(by[full])return by[full];const i=full.lastIndexOf(" / "),par=i<0?"":full.slice(0,i),seg=i<0?full:full.slice(i+3);
+    const n={n:seg,full,k:null};const p=node(par);(p.k=p.k||[]).push(n);by[full]=n;return n};
+  for(const pr of list){if(!pr||!pr.n||!pr.id)continue;const n=node(pr.n.trim());n.id=pr.id;n.d=pr.d||""}
+  (function fin(n,depth){if(n!==root){const lk=look(n.full,n.n);n.i=lk.i;n.c=lk.c;if(depth===1)n.sp=n.full;if(n.d==null||(!n.id&&!n.d))n.d=FDESC[n.full]||""}
+    if(n.k){n.k.forEach(c=>fin(c,depth+1));n.k.sort((a,b)=>a.n.localeCompare(b.n,"fr"));
+      if(n.id&&n!==root){const g=GENERAL[n.full]||{};if(!g.hide)n.k.unshift({n:g.n||"Général",i:g.i||"📌",c:n.c,d:g.d||"anciennes discussions",u:P(n.id)})}
+      if(ARTF[n.full])n.k.push(ART(ARTF[n.full]))}
+    else if(n.id)n.u=P(n.id)})(root,0);
+  return root}
+let mpTree=TREE,mpWhen=null;
+try{const c=JSON.parse(localStorage.getItem("qg.projects")||"null");if(c&&c.data&&c.data.length){mpTree=buildTree(c.data);mpWhen=c.at}}catch(e){}
+async function mpLoad(){if(!sb||!user)return false;try{const {data,error}=await sb.from("qg_projects").select("data,updated_at").eq("id",1).maybeSingle();
+  if(error||!data||!Array.isArray(data.data)||!data.data.length)return false;mpTree=buildTree(data.data);mpWhen=data.updated_at;try{localStorage.setItem("qg.projects",JSON.stringify({data:data.data,at:data.updated_at}))}catch(e){}return true}catch(e){return false}}
 const touch=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia("(pointer:coarse)").matches||matchMedia("(hover:none)").matches;
 let mpPath=[];
 const ico=i=>i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w80/${i.slice(5)}.png" alt="">`:i;
-function mpRender(){let node=TREE;for(const x of mpPath)node=node.k[x];
-  const crumbs=[TREE,...mpPath.map((_,j)=>{let n=TREE;for(const x of mpPath.slice(0,j+1))n=n.k[x];return n})];
+function mpRender(){let node=mpTree;for(const x of mpPath)node=node.k[x];
+  const crumbs=[mpTree,...mpPath.map((_,j)=>{let n=mpTree;for(const x of mpPath.slice(0,j+1))n=n.k[x];return n})];
   $("mpCrumb").innerHTML=crumbs.map((c,j)=>j===crumbs.length-1?`<b>${esc(c.n)}</b>`:`<button type="button" data-up="${j}">${esc(c.n)}</button><span aria-hidden="true">›</span>`).join("");
   $("mpBack").style.visibility=mpPath.length?"visible":"hidden";
   $("mpGrid").innerHTML=node.k.map((c,j)=>{const nb=c.k?c.k.filter(x=>!x.x).length:0,sub=c.k?`<span class="mp-sub">${nb} sous-projet${nb>1?"s":""} ›</span>`:"";
     const inner=`<span class="mp-ic" aria-hidden="true">${ico(c.i)}</span><span class="mp-n">${esc(c.n)}</span><span class="mp-d">${esc(c.d)}</span>${sub}`;
     return c.k?`<button type="button" class="mp-card" style="--c:${c.c}" data-go="${j}">${inner}</button>`:`<a class="mp-card" style="--c:${c.c}" href="${esc(c.u)}" target="_blank" rel="noopener">${inner}</a>`}).join("");
-  $("mpExtra").hidden=mpPath.length>0;$("mp").scrollTop=0}
-function mpOpen(sp){const j=sp?TREE.k.findIndex(c=>c.sp===sp):-1;mpPath=j>=0?[j]:[];mpRender();$("mp").hidden=false;document.body.style.overflow="hidden"}
+  $("mpExtra").hidden=mpPath.length>0;$("mpWhen").textContent=mpWhen?" · liste du "+new Date(mpWhen).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";$("mp").scrollTop=0}
+function mpOpen(sp){const go=()=>{const j=sp?mpTree.k.findIndex(c=>c.sp===sp):-1;mpPath=j>=0?[j]:[];mpRender()};go();$("mp").hidden=false;document.body.style.overflow="hidden";
+  mpLoad().then(ok=>{if(ok&&!$("mp").hidden&&!mpPath.length||ok&&mpPath.length<=1)go()})}
 function mpClose(){$("mp").hidden=true;document.body.style.overflow=""}
 const SPACES=[["flag:jp","Espace Alex","Espace - Alex","alex"],["🌸","Espace Léna","Espace - Léna","lena"],["✈️","Voyage","Voyage","both"],["🥗","Bonne Santé","Bonne Santé - Léna & Alex","both"],["🛍️","Agent IA Vinted","Agent IA Vinted - Léna & Alex","both"]];
 const CATS=[["urgent","🔥 Urgent"],["prio","📌 Priorité"],["rdv","📅 Rendez-vous & appels"],["etudes","🎓 Études"],["permis","🚗 Code & permis"],["pro","💼 Pro & alternance"],["papiers","🧾 Papiers & argent"],["famille","👨‍👩‍👧 Famille & proches"],["rapide","⚡ Rapide à faire"],["sante","🩺 Santé"],["sport","💪 Sport & bien-être"],["repas","🍳 Repas & recettes"],["maison","🏠 Maison"],["menage","🧹 Ménage & rangement"],["courses","🛒 Courses"],["vinted","🛍️ Vinted"],["tech","📱 Tech & appareils"],["voyage","✈️ Voyages"],["events","🎉 Événements & anniversaires"],["cadeaux","🎁 Idées cadeaux"],["sorties","🍿 Sorties & films"],["apprendre","📚 Lire & apprendre"],["projet","🛠️ Projet en cours"],["idees","💡 Idées & envies"],["loisir","🎮 Loisir"]];
