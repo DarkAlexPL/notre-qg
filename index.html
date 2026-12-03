@@ -135,6 +135,7 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
 .me button:active,.nav button:active,.btn:active,.nbtn:active,a.tile:active,a.chip:active{transform:scale(.95)}
 .search{transition:box-shadow .2s,transform .2s}.search:focus-within{transform:scale(1.01);box-shadow:0 10px 30px #1d16381f}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.chip .flag{width:20px;height:14px;object-fit:cover;border-radius:3px;vertical-align:-2px;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
 </style>
 </head>
 <body>
@@ -207,7 +208,7 @@ const APPS=[
   ["🗺️","Carte du monde","Les pays visités par Alex.","alex","https://claude.ai/artifact/CUWQVJNg19eTDqV5neZmY7"]
  ]]
 ];
-const SPACES=[["🇯🇵","Espace Alex","Espace - Alex","alex"],["🌸","Espace Léna","Espace - Léna","lena"],["✈️","Voyage","Voyage","both"],["🥗","Bonne Santé","Bonne Santé - Léna & Alex","both"],["🛍️","Agent IA Vinted","Agent IA Vinted - Léna & Alex","both"]];
+const SPACES=[["flag:jp","Espace Alex","Espace - Alex","alex"],["🌸","Espace Léna","Espace - Léna","lena"],["✈️","Voyage","Voyage","both"],["🥗","Bonne Santé","Bonne Santé - Léna & Alex","both"],["🛍️","Agent IA Vinted","Agent IA Vinted - Léna & Alex","both"]];
 const CATS=[["urgent","🔥 Urgent"],["prio","📌 Priorité"],["rdv","📅 Rendez-vous & appels"],["etudes","🎓 Études"],["permis","🚗 Code & permis"],["pro","💼 Pro & alternance"],["papiers","🧾 Papiers & argent"],["famille","👨‍👩‍👧 Famille & proches"],["rapide","⚡ Rapide à faire"],["sante","🩺 Santé"],["sport","💪 Sport & bien-être"],["repas","🍳 Repas & recettes"],["maison","🏠 Maison"],["menage","🧹 Ménage & rangement"],["courses","🛒 Courses"],["vinted","🛍️ Vinted"],["tech","📱 Tech & appareils"],["voyage","✈️ Voyages"],["events","🎉 Événements & anniversaires"],["cadeaux","🎁 Idées cadeaux"],["sorties","🍿 Sorties & films"],["apprendre","📚 Lire & apprendre"],["projet","🛠️ Projet en cours"],["idees","💡 Idées & envies"],["loisir","🎮 Loisir"]];
 
 // ===== Outils =====
@@ -255,7 +256,7 @@ function renderTiles(){
     html+=`${head}<div class="grid" style="margin-top:12px">${l.map(([i,t,d,w,u])=>`<a class="tile" href="${esc(u)}" target="_blank" rel="noopener" style="--c:var(--${w})"><span class="ic" aria-hidden="true">${i}</span><span><span class="tt">${esc(t)}</span><span class="td">${esc(d)}</span><span class="tag">${esc(WHO[w])}</span></span><span class="go" aria-hidden="true">›</span></a>`).join("")}</div>`;
   }
   const sp=SPACES.filter(([i,n,p,w])=>rank(w)<2&&hit(n,"claude espace projet")).sort((a,b)=>rank(a[3])-rank(b[3]));
-  if(sp.length){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${sp.map(([i,n,p,w])=>`<a class="chip" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i}</span>${esc(n)}</a>`).join("")}</div>`}
+  if(sp.length){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${sp.map(([i,n,p,w])=>`<a class="chip" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
   $("tiles").innerHTML=any?html:`<p class="none">Rien ne correspond à « ${esc($("q").value.trim())} ».</p>`;
 }
 $("q").oninput=renderTiles;
