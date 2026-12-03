@@ -67,15 +67,25 @@ a.tile[style*="--alex"] .ic,a.tile[style*="--alex"] .tag{background:var(--alex-f
 .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px;margin-top:6px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .go{margin-left:auto;color:var(--mute);font-size:22px;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-#sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
-.sh-back{position:absolute;inset:0;background:#0008;animation:shf .2s}
-.sh-panel{position:relative;width:min(560px,100%);max-height:80vh;overflow:auto;background:var(--card);border-radius:24px 24px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0006;animation:shu .25s cubic-bezier(.2,.8,.2,1)}
-.sh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.sh-head h3{margin:0;font-size:19px}
-.sh-x{width:40px;height:40px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font-size:22px}
-.sh-list{display:flex;flex-direction:column;gap:8px}
-a.sh-it{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:12px 16px;border-radius:14px;background:var(--soft);color:var(--ink);text-decoration:none;font-weight:500}
-a.sh-it span{color:var(--mute);font-size:20px}
-@keyframes shu{from{transform:translateY(100%)}}@keyframes shf{from{opacity:0}}
+#mp{position:fixed;inset:0;z-index:60;background:#141414;color:#f2f1f7;overflow:auto;animation:mpf .2s}
+.mp-wrap{max-width:1100px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+.mp-top{display:flex;align-items:center;gap:10px}
+.mp-btn{width:40px;height:40px;flex:none;border-radius:12px;border:1px solid #333;background:#1e1e1e;color:#eee;font-size:17px}
+.mp-crumb{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px;color:#9a9a9a}
+.mp-crumb b{color:#fff;font-size:20px}.mp-crumb button{border:0;background:none;color:#a5a5a5;font:inherit;font-weight:600;padding:0}
+.mp-ban{margin:14px 0;padding:10px 14px;border-radius:12px;background:#2a1d17;border:1px solid #4a3326;font-size:14px}
+.mp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
+.mp-card{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:20px 12px 16px;border-radius:16px;background:#242424;border:1px solid #333;color:#fff;text-decoration:none;font:inherit;overflow:hidden;cursor:pointer;transition:transform .15s}
+.mp-card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--c)}
+.mp-card:active{transform:scale(.96)}
+.mp-ic{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:28px;background:color-mix(in srgb,var(--c) 22%,#242424);margin-bottom:4px}
+.mp-ic .flag{width:32px;height:auto;border-radius:3px}
+.mp-n{font-weight:700;font-size:16px;line-height:1.25}
+.mp-d{font-size:12.5px;color:#a3a3a3;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mp-sub{font-size:13px;color:#cfcfcf;font-weight:600;margin-top:2px}
+#mpExtra{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+a.mp-line{display:block;text-align:center;padding:16px;border-radius:14px;border:1px dashed #444;color:#fff;text-decoration:none;font-weight:600}
+@keyframes mpf{from{opacity:0}}
 a.chip{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);background:var(--card);border-radius:14px;padding:8px 14px;min-height:44px;font-weight:500;box-shadow:0 2px 10px #1d16380d}
 .none{color:var(--mute);text-align:center;padding:24px}
 /* to-do */
@@ -180,7 +190,12 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
     </div>
     <label class="search card"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="Chercher une appli ou un espace…" aria-label="Rechercher"></label>
     <div id="tiles"></div>
-    <div id="sheet" hidden><div class="sh-back"></div><div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sheetT"><div class="sh-head"><h3 id="sheetT"></h3><button type="button" class="sh-x" aria-label="Fermer">×</button></div><div id="sheetL" class="sh-list"></div></div></div>
+    <div id="mp" hidden role="dialog" aria-modal="true" aria-label="Mes projets"><div class="mp-wrap">
+      <div class="mp-top"><button type="button" id="mpBack" class="mp-btn" aria-label="Retour">←</button><nav id="mpCrumb" class="mp-crumb"></nav><button type="button" id="mpX" class="mp-btn" aria-label="Fermer">✕</button></div>
+      <div class="mp-ban">📂 Choisis le projet à ouvrir dans Claude.</div>
+      <div id="mpGrid" class="mp-grid"></div>
+      <div id="mpExtra"><a class="mp-line" href="https://claude.ai/new" target="_blank" rel="noopener">💬 Discussion libre (sans projet)</a><a class="mp-line" href="https://claude.ai/projects" target="_blank" rel="noopener">Tout afficher (comme avant)</a></div>
+    </div></div>
   </section>
 
   <!-- Tâches -->
@@ -222,12 +237,63 @@ const APPS=[
   ["🍳","Recettes rééquilibrage","Idées de repas équilibrés.","both","https://claude.ai/artifact/2w6kJpjXD6eUsvskt25XsN"]
  ]]
 ];
-const PROJECTS=[["Espace - Alex / Quotidien","01a1a1d9-6723-77be-bf18-c60602eb34bf"],["Espace - Alex / Alternance","01a21413-2656-7436-82cf-ff99505372ef"],["Espace - Alex / Euridis","01a1200a-51cf-7412-ad48-f28e5440057f"],["Espace - Alex / CV + LinkedIn / CV","01a1eb7e-38fe-77d1-a673-c0c2c3669c55"],["Espace - Alex / CV + LinkedIn / LinkedIn","01a1eb7e-5b89-7602-a840-9a22eacb31e7"],["Espace - Alex / Projets / Perso","01a10c59-1b97-72e4-998e-a4dffe3e2b67"],["Espace - Alex / Projets / Pro / ZANTE","01a21489-edeb-7586-a8e5-7f6b0db03bc5"],["Espace - Alex / Projets / Pro / Clients","01a2148a-3995-717d-86bd-e592d80dbd58"],["Espace - Alex / Tech & outils","01a1d215-aaa3-73e7-ac68-c5291015425f"],["Espace - Léna / Santé","01a1eb5b-a6e5-7305-ad0b-03ac58f3073f"],["Espace - Léna / Euridis","01a1eb5b-ee59-77c0-9070-22edd5348863"],["Espace - Léna / Euridis / Grand Oral Decathlon","01a21412-75cd-7745-ac36-f202cc1dc051"],["Espace - Léna / Euridis / TNI","01a21412-ce5b-71b0-b862-ef2d372be1d8"],["Espace - Léna / Inetum","01a1eb5c-1137-7433-993c-08dcec332847"],["Espace - Léna / Autre","01a1eb5c-3725-70d1-841a-180c4d4dfc65"],["Voyage / Alex","01a21403-d7cf-71be-a59a-eb9451bdbbf2"],["Voyage / Léna / Londres","01a1eb60-58de-75a9-a5e8-fff666a85f6f"],["Voyage / Léna & Alex / Japon","01a21403-840b-73e6-95a5-225ce16e1bbe"],["Bonne Santé - Léna & Alex","01a0fc4f-25b8-750c-b9cd-37cf207ecb39"],["Bonne Santé - Léna & Alex / Alimentation","01a1eb7e-142d-74d2-91e7-42961af024c0"],["Bonne Santé - Léna & Alex / Salle","01a1eb7d-ef7a-77f8-ba02-84ded95aa658"],["Agent IA Vinted - Léna & Alex","01a19d24-c3ec-7723-8776-5cbefd52f9f8"],["Agent IA Vinted - Léna & Alex / Hors agent","01a1eb7d-9cfb-760e-b020-4e55d85e74da"]];
-/* Sur téléphone, pas de Tampermonkey : le raccourci ouvre une liste des projets réels de l'espace */
+/* « Mes projets » : copie de l'écran du script Claude Espaces, pour le téléphone (pas de Tampermonkey) */
+const P=id=>"https://claude.ai/project/"+id, F=id=>"https://claude.ai/artifacts?folder="+id;
+const ART=(id)=>({x:1,n:"Artéfacts",i:"🎨",d:"Les documents, affiches et pages créés pour cet espace.",c:"#e0559a",u:F(id)});
+const TREE={n:"Mes projets",k:[
+ {n:"Agent IA Vinted - Léna & Alex",sp:"Agent IA Vinted - Léna & Alex",i:"🛍️",c:"#2bb39b",d:"Agent IA pour Vinted : créer une annonce à partir de photos, améliorer une annonce, répondre aux acheteurs.",k:[
+  {n:"Agent IA",i:"🤖",c:"#2bb39b",d:"dis « Salut » pour lancer l'agent",u:P("01a19d24-c3ec-7723-8776-5cbefd52f9f8")},
+  {n:"Hors agent",i:"🧰",c:"#9aa0ad",d:"Tout ce qui touche à Vinted sans l'agent : vidéos TikTok, compte Instagram, configuration du compte.",u:P("01a1eb7d-9cfb-760e-b020-4e55d85e74da")}]},
+ {n:"Applications - Léna & Alex",i:"📁",c:"#5b8def",d:"Nos applis : Notre QG, to-do, budget, collection Pokémon, carte du monde et les suivantes.",u:P("01a23d16-ba28-77c8-8e2c-f60f3b22926e")},
+ {n:"Bonne Santé - Léna & Alex",sp:"Bonne Santé - Léna & Alex",i:"🥗",c:"#3fbf7f",d:"Santé d'Alex et Léna : pesée du samedi (tâche planifiée), journal de séances et doc de recettes.",k:[
+  {x:1,n:"Général",i:"📌",c:"#3fbf7f",d:"Le projet principal et ses discussions.",u:P("01a0fc4f-25b8-750c-b9cd-37cf207ecb39")},
+  {n:"Alimentation",i:"🍽️",c:"#f2a03d",d:"Rééquilibrage alimentaire d'Alex et Léna : recettes, repas du soir, tupps pour le midi et courses.",u:P("01a1eb7e-142d-74d2-91e7-42961af024c0")},
+  {n:"Salle",i:"🏋️",c:"#e0465a",d:"Programme Basic-Fit d'Alex et Léna : séances, charges, progression et affiches du programme.",u:P("01a1eb7d-ef7a-77f8-ba02-84ded95aa658")},
+  ART("0a83bd9f-d6f9-4a0a-b6d2-8ad5e55086cb")]},
+ {n:"Espace - Alex",sp:"Espace - Alex",i:"flag:jp",c:"#c8102e",d:"Tout ce qui concerne Alex : études, CV, projets, quotidien et tech.",k:[
+  {n:"Alternance",i:"📈",c:"#3d7dca",d:"Nouvelle alternance d'Alex : missions, entreprise, contrat et suivi.",u:P("01a21413-2656-7436-82cf-ff99505372ef")},
+  {n:"CV + LinkedIn",i:"💼",c:"#3d7dca",d:"CV et profil LinkedIn d'Alex.",k:[
+   {n:"CV",i:"📄",c:"#9aa0ad",d:"CV d'Alex : mises à jour, audits et versions adaptées aux candidatures (ex. Lego).",u:P("01a1eb7e-38fe-77d1-a673-c0c2c3669c55")},
+   {n:"LinkedIn",i:"🔗",c:"#0a66c2",d:"Profil LinkedIn d'Alex : audit, optimisation du profil et publications.",u:P("01a1eb7e-5b89-7602-a840-9a22eacb31e7")}]},
+  {n:"Euridis",i:"🎓",c:"#8b5cf6",d:"Bachelor BDHT d'Alex à Euridis Business School : cours, devoirs, oraux et alternance.",u:P("01a1200a-51cf-7412-ad48-f28e5440057f")},
+  {n:"Projets",i:"🚀",c:"#f07a3a",d:"Projets pro (ZANTE et clients) et projets perso d'Alex.",k:[
+   {n:"Perso",i:"😊",c:"#f2c230",d:"Projets perso d'Alex : Instagram aesthetic, site de séries de code, jeu géographique, marque Zacynth.",u:P("01a10c59-1b97-72e4-998e-a4dffe3e2b67")},
+   {n:"Pro",i:"💻",c:"#5b6ee1",d:"Micro-entreprise ZANTE et clients.",k:[
+    {n:"Clients",i:"🤝",c:"#2bb39b",d:"Clients d'Alex : FeelGood Conduite (site WordPress), La Marmite du Continent by Nelly (com Instagram).",u:P("01a2148a-3995-717d-86bd-e592d80dbd58")},
+    {n:"ZANTE",i:"🌐",c:"#2346d0",d:"Micro-entreprise ZANTE : site Zantedev, logo, branding et démarches.",u:P("01a21489-edeb-7586-a8e5-7f6b0db03bc5")}]}]},
+  {n:"Quotidien",i:"🏠",c:"#f2a03d",d:"Vie de tous les jours : courses, budget et banque, agencement de la chambre, coordonnées utiles.",u:P("01a1a1d9-6723-77be-bf18-c60602eb34bf")},
+  {n:"Tech & outils",i:"🛠️",c:"#18b2d8",d:"Ordi, téléphone, récupération de données et organisation de Claude.",u:P("01a1d215-aaa3-73e7-ac68-c5291015425f")},
+  ART("60918fcd-727d-4b9c-86dc-5ae9bda6fdf4")]},
+ {n:"Espace - Léna",sp:"Espace - Léna",i:"🌸",c:"#f0827a",d:"Tout ce qui concerne Léna : Euridis, Inetum, santé et le reste.",k:[
+  {n:"Euridis",i:"🎓",c:"#8b5cf6",d:"Master IAHT de Léna à Euridis : cours, TP, oraux TNI, Grand Oral Decathlon et travaux de groupe.",k:[
+   {n:"Général",i:"📌",c:"#8b5cf6",d:"anciennes discussions",u:P("01a1eb5b-ee59-77c0-9070-22edd5348863")},
+   {n:"Grand Oral Decathlon",i:"🎤",c:"#18b2d8",d:"Grand Oral Decathlon de Léna (GOTSD) : préparation, RFID, notes et mails.",u:P("01a21412-75cd-7745-ac36-f202cc1dc051")},
+   {n:"TNI",i:"🧠",c:"#9b4dca",d:"Cours et oral TNI de Léna : fiches de révision et structure de l'oral.",u:P("01a21412-ce5b-71b0-b862-ef2d372be1d8")}]},
+  {n:"Inetum",i:"🏢",c:"#3d7dca",d:"Alternance de Léna chez Inetum : prospection (UGAP, Eurométropole), recrutement, compte La Poste.",u:P("01a1eb5c-1137-7433-993c-08dcec332847")},
+  {n:"Santé",i:"🩺",c:"#3fbf7f",d:"Questions santé de Léna : symptômes, traitements, rendez-vous et arrêts.",u:P("01a1eb5b-a6e5-7305-ad0b-03ac58f3073f")},
+  {n:"Autre",i:"🗂️",c:"#9aa0ad",d:"Le reste pour Léna : budget et dépenses, banque, appartement, démarches et to-do list.",u:P("01a1eb5c-3725-70d1-841a-180c4d4dfc65")},
+  ART("46d45b96-2178-4444-bf71-d2ce3187ab80")]},
+ {n:"Voyage",sp:"Voyage",i:"✈️",c:"#18b2d8",d:"Tous les voyages : ceux d'Alex, ceux de Léna et ceux à deux.",k:[
+  {n:"Alex",i:"🗺️",c:"#c8102e",d:"Voyages perso d'Alex (pas ceux de Léna).",u:P("01a21403-d7cf-71be-a59a-eb9451bdbbf2")},
+  {n:"Léna",i:"🧭",c:"#f0827a",d:"Voyages perso de Léna.",k:[
+   {n:"Londres",i:"flag:gb",c:"#18b2d8",d:"Voyage de Léna à Londres du 2 au 6 décembre : vols, hébergement, planning et budget.",u:P("01a1eb60-58de-75a9-a5e8-fff666a85f6f")}]},
+  {n:"Léna & Alex",i:"❤️",c:"#e0465a",d:"Voyages à deux.",k:[
+   {n:"Japon",i:"flag:jp",c:"#c8102e",d:"Voyage au Japon de Léna et Alex : itinéraire, budget, réservations.",u:P("01a21403-840b-73e6-95a5-225ce16e1bbe")}]},
+  ART("284ef0d8-a646-411b-b435-aed9c7a51954")]}
+]};
 const touch=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia("(pointer:coarse)").matches||matchMedia("(hover:none)").matches;
-function openSheet(prefix,name){const l=PROJECTS.filter(([n])=>n===prefix||n.startsWith(prefix+" / "));$("sheetT").textContent=name;
-  $("sheetL").innerHTML=l.map(([n,id])=>`<a class="sh-it" href="https://claude.ai/project/${id}" target="_blank" rel="noopener">${esc(n===prefix?"Page principale":n.slice(prefix.length+3))}<span aria-hidden="true">›</span></a>`).join("");
-  $("sheet").hidden=false}
+let mpPath=[];
+const ico=i=>i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w80/${i.slice(5)}.png" alt="">`:i;
+function mpRender(){let node=TREE;for(const x of mpPath)node=node.k[x];
+  const crumbs=[TREE,...mpPath.map((_,j)=>{let n=TREE;for(const x of mpPath.slice(0,j+1))n=n.k[x];return n})];
+  $("mpCrumb").innerHTML=crumbs.map((c,j)=>j===crumbs.length-1?`<b>${esc(c.n)}</b>`:`<button type="button" data-up="${j}">${esc(c.n)}</button><span aria-hidden="true">›</span>`).join("");
+  $("mpBack").style.visibility=mpPath.length?"visible":"hidden";
+  $("mpGrid").innerHTML=node.k.map((c,j)=>{const nb=c.k?c.k.filter(x=>!x.x).length:0,sub=c.k?`<span class="mp-sub">${nb} sous-projet${nb>1?"s":""} ›</span>`:"";
+    const inner=`<span class="mp-ic" aria-hidden="true">${ico(c.i)}</span><span class="mp-n">${esc(c.n)}</span><span class="mp-d">${esc(c.d)}</span>${sub}`;
+    return c.k?`<button type="button" class="mp-card" style="--c:${c.c}" data-go="${j}">${inner}</button>`:`<a class="mp-card" style="--c:${c.c}" href="${esc(c.u)}" target="_blank" rel="noopener">${inner}</a>`}).join("");
+  $("mpExtra").hidden=mpPath.length>0;$("mp").scrollTop=0}
+function mpOpen(sp){const j=sp?TREE.k.findIndex(c=>c.sp===sp):-1;mpPath=j>=0?[j]:[];mpRender();$("mp").hidden=false;document.body.style.overflow="hidden"}
+function mpClose(){$("mp").hidden=true;document.body.style.overflow=""}
 const SPACES=[["flag:jp","Espace Alex","Espace - Alex","alex"],["🌸","Espace Léna","Espace - Léna","lena"],["✈️","Voyage","Voyage","both"],["🥗","Bonne Santé","Bonne Santé - Léna & Alex","both"],["🛍️","Agent IA Vinted","Agent IA Vinted - Léna & Alex","both"]];
 const CATS=[["urgent","🔥 Urgent"],["prio","📌 Priorité"],["rdv","📅 Rendez-vous & appels"],["etudes","🎓 Études"],["permis","🚗 Code & permis"],["pro","💼 Pro & alternance"],["papiers","🧾 Papiers & argent"],["famille","👨‍👩‍👧 Famille & proches"],["rapide","⚡ Rapide à faire"],["sante","🩺 Santé"],["sport","💪 Sport & bien-être"],["repas","🍳 Repas & recettes"],["maison","🏠 Maison"],["menage","🧹 Ménage & rangement"],["courses","🛒 Courses"],["vinted","🛍️ Vinted"],["tech","📱 Tech & appareils"],["voyage","✈️ Voyages"],["events","🎉 Événements & anniversaires"],["cadeaux","🎁 Idées cadeaux"],["sorties","🍿 Sorties & films"],["apprendre","📚 Lire & apprendre"],["projet","🛠️ Projet en cours"],["idees","💡 Idées & envies"],["loisir","🎮 Loisir"]];
 
@@ -395,8 +461,10 @@ $("lform").onsubmit=async e=>{
   const {error}=await sb.auth.signInWithOtp({email:mail,options:{emailRedirectTo:location.origin+location.pathname}});
   $("lmsg").textContent=error?"Envoi impossible pour le moment, réessaie dans une minute.":"C'est envoyé ! Ouvre l'e-mail et touche le lien pour te connecter.";
 };
-$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch())return;e.preventDefault();openSheet(a.dataset.sp,a.dataset.n)});
-$("sheet").onclick=e=>{if(e.target.closest(".sh-x")||e.target.classList.contains("sh-back")||e.target.closest(".sh-it"))$("sheet").hidden=true};
+$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch())return;e.preventDefault();mpOpen(a.dataset.sp)});
+$("mp").onclick=e=>{const g=e.target.closest("[data-go]"),u=e.target.closest("[data-up]");
+  if(g){mpPath.push(+g.dataset.go);mpRender()}else if(u){mpPath=mpPath.slice(0,+u.dataset.up);mpRender()}
+  else if(e.target.closest("#mpBack")){mpPath.pop();mpRender()}else if(e.target.closest("#mpX")||e.target.closest("a.mp-card,a.mp-line"))mpClose()};
 $("logout").onclick=async()=>{await sb.auth.signOut();user=null;tasks=[];show()};
 
 (async()=>{
