@@ -129,6 +129,7 @@ details{padding:4px 14px}summary{cursor:pointer;color:var(--mute);font-weight:60
 .login p{color:var(--mute);margin:6px 0 14px}
 .login input{width:100%;margin-bottom:10px}
 .login .btn{width:100%}
+.linkbtn{display:block;margin:12px auto 0;border:0;background:none;color:var(--mute);font:500 14px Outfit,sans-serif;text-decoration:underline;cursor:pointer}
 .msg{font-size:14px;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#17152a;color:#fff;border-radius:16px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px #0005;max-width:calc(100% - 24px);z-index:9}
 .toast button{background:none;border:0;color:#fff;font:600 15px Outfit,sans-serif;text-decoration:underline;cursor:pointer}
@@ -164,7 +165,7 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
 <header class="band"><div class="in">
   <div class="top">
     <div><p class="date" id="date"></p><h1 id="hello">Notre QG</h1></div>
-    <div class="duo"><span class="av a" aria-hidden="true">A</span><span class="av l" aria-hidden="true">L</span><button class="out" id="logout" type="button" hidden>Déconnexion</button></div>
+    <div class="duo"><span class="av a" aria-hidden="true">A</span><span class="av l" aria-hidden="true">L</span><button class="out" id="pwbtn" type="button" hidden aria-label="Mot de passe">🔑</button><button class="out" id="logout" type="button" hidden>Déconnexion</button></div>
   </div>
   <div id="appbar" hidden>
     <div class="me" role="group" aria-label="Qui es-tu ?"><span class="lbl">Je suis</span><button type="button" data-me="alex"><span class="dot d-alex"></span>Alex</button><button type="button" data-me="lena"><span class="dot d-lena"></span>Léna</button></div>
@@ -176,9 +177,18 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
   <!-- Connexion -->
   <section id="v-login" class="card login" hidden>
     <h2 style="margin:0;color:var(--ink);font-size:20px">Connexion</h2>
-    <p>Entre ton adresse e-mail : tu recevras un lien pour te connecter. Notre QG est réservé à Alex et Léna.</p>
-    <form id="lform"><input id="lmail" type="email" required placeholder="ton@email.com" autocomplete="email" aria-label="Adresse e-mail"><button class="btn" type="submit">Recevoir le lien</button></form>
+    <p>Ton adresse e-mail et ton mot de passe. Notre QG est réservé à Alex et Léna.</p>
+    <form id="lform"><input id="lmail" type="email" required placeholder="ton@email.com" autocomplete="username" aria-label="Adresse e-mail"><input id="lpass" type="password" placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe"><button class="btn" type="submit">Se connecter</button></form>
     <p class="msg" id="lmsg" role="status"></p>
+    <button type="button" class="linkbtn" id="lmagic">Pas encore de mot de passe ? Recevoir un lien par e-mail</button>
+  </section>
+
+  <section id="v-pw" class="card login" hidden>
+    <h2 style="margin:0;color:var(--ink);font-size:20px">🔑 Mon mot de passe</h2>
+    <p>Choisis un mot de passe pour te connecter sans e-mail sur tes autres appareils et navigateurs (8 caractères minimum).</p>
+    <form id="pwform"><input id="pw1" type="password" minlength="8" required placeholder="Nouveau mot de passe" autocomplete="new-password" aria-label="Nouveau mot de passe"><input id="pw2" type="password" minlength="8" required placeholder="Confirme le mot de passe" autocomplete="new-password" aria-label="Confirmation"><button class="btn" type="submit">Enregistrer</button></form>
+    <p class="msg" id="pwmsg" role="status"></p>
+    <button type="button" class="linkbtn" id="pwclose">Fermer</button>
   </section>
 
   <!-- Accueil -->
@@ -343,7 +353,7 @@ const rank=w=>!me?0:w===me?0:w==="both"?1:2;
 // ===== Navigation =====
 function show(){
   const logged=!!user;
-  $("v-login").hidden=logged;$("appbar").hidden=!logged;$("logout").hidden=!logged;
+  $("v-login").hidden=logged;$("appbar").hidden=!logged;$("logout").hidden=!logged;$("pwbtn").hidden=!logged;if(!logged)$("v-pw").hidden=true;
   $("v-accueil").hidden=!logged||view!=="accueil";$("v-taches").hidden=!logged||view!=="taches";
   document.querySelectorAll(".nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===view?"page":"false"));
   document.querySelectorAll(".me button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.me===me)));
@@ -482,11 +492,29 @@ async function onUser(u){
   }else show();
 }
 $("lform").onsubmit=async e=>{
-  e.preventDefault();const mail=$("lmail").value.trim().toLowerCase();
+  e.preventDefault();const mail=$("lmail").value.trim().toLowerCase(),pass=$("lpass").value;
   if(!EMAILS[mail]){$("lmsg").textContent="Cette adresse n'a pas accès à Notre QG.";return}
+  if(!pass){$("lmsg").textContent="Entre ton mot de passe, ou demande un lien par e-mail juste en dessous.";return}
+  $("lmsg").textContent="Connexion…";
+  const {error}=await sb.auth.signInWithPassword({email:mail,password:pass});
+  $("lmsg").textContent=error?"Adresse ou mot de passe incorrect. Si tu n'as pas encore de mot de passe, demande un lien par e-mail puis crée-le avec 🔑.":"";
+};
+$("lmagic").onclick=async()=>{
+  const mail=$("lmail").value.trim().toLowerCase();
+  if(!EMAILS[mail]){$("lmsg").textContent="Entre d'abord ton adresse e-mail.";return}
   $("lmsg").textContent="Envoi…";
   const {error}=await sb.auth.signInWithOtp({email:mail,options:{emailRedirectTo:location.origin+location.pathname}});
   $("lmsg").textContent=error?"Envoi impossible pour le moment, réessaie dans une minute.":"C'est envoyé ! Ouvre l'e-mail et touche le lien pour te connecter.";
+};
+$("pwbtn").onclick=()=>{$("v-pw").hidden=!$("v-pw").hidden;$("pwmsg").textContent="";if(!$("v-pw").hidden){$("v-pw").scrollIntoView({behavior:"smooth",block:"center"});$("pw1").focus()}};
+$("pwclose").onclick=()=>{$("v-pw").hidden=true};
+$("pwform").onsubmit=async e=>{
+  e.preventDefault();const a=$("pw1").value,b=$("pw2").value;
+  if(a!==b){$("pwmsg").textContent="Les deux mots de passe ne sont pas identiques.";return}
+  $("pwmsg").textContent="Enregistrement…";
+  const {error}=await sb.auth.updateUser({password:a});
+  if(error){$("pwmsg").textContent="Impossible d'enregistrer : "+(error.message||"réessaie.");return}
+  $("pw1").value=$("pw2").value="";$("pwmsg").textContent="C'est enregistré ✅ Tu peux maintenant te connecter avec ton adresse et ce mot de passe partout.";
 };
 $("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch()||/Firefox|FxiOS/i.test(navigator.userAgent))return; /* Firefox = ton script Claude Espaces (Tampermonkey) s'en charge, comme sur PC */e.preventDefault();mpOpen(a.dataset.sp)});
 $("mp").onclick=e=>{const g=e.target.closest("[data-go]"),u=e.target.closest("[data-up]");
