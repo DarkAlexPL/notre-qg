@@ -1,0 +1,787 @@
+// ==UserScript==
+// @name         Claude Espaces – by Zante
+// @namespace    Zante Alex
+// @version      3.8
+// @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
+// @author       Alex – ZANTE
+// @match        https://claude.ai/*
+// @run-at       document-idle
+// @grant        none
+// @updateURL    https://darkalexpl.github.io/notre-qg/claude-espaces.user.js
+// @downloadURL  https://darkalexpl.github.io/notre-qg/claude-espaces.user.js
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const KEY = 'unProjet.actif';      // uuid du projet actif, ou 'ALL'
+  const SEP = ' / ';                 // séparateur des sous-projets : "Euridis / Cours"
+
+  // ===== Symboles et couleurs (modifiables) =====
+  // [mot présent dans le nom du projet, symbole, couleur]
+  const STYLES = [
+    ['Espace - Alex',   'flag-jp', '#bc002d'],
+    ['Hors agent',      '🧰', '#adb5bd'],
+    ['Salle',           '🏋️', '#ef476f'],
+    ['Alimentation',    '🍽️', '#f4a261'],
+    ['Vinted',          '🛍️', '#2a9d8f'],
+    ['Bonne Santé',     '🥗', '#52b788'],
+    ['Santé',           '🩺', '#52b788'],
+    ['Comment utiliser','💡', '#e9c46a'],
+    ['CV',              '💼', '#4895ef'],
+    ['LinkedIn',        '🔗', '#0a66c2'],
+    ['Espace - Léna',   '🌸', '#f28482'],
+    ['Euridis',         '🎓', '#9b5de5'],
+    ['Grand Oral',      '🎤', '#0082c3'],
+    ['TNI',             '🧠', '#7b2cbf'],
+    ['Alternance',      '🏢', '#3a86ff'],
+    ['Inetum',          '💻', '#3a86ff'],
+    ['Vie pratique',    '🏠', '#f4a261'],
+    ['Quotidien',       '🏠', '#f4a261'],
+    ['Tech & outils',   '🛠️', '#4cc9f0'],
+    ['Projets',         '🚀', '#d97757'],
+    ['Voyage',          '✈️', '#00b4d8'],
+    ['À trier',         '❓', '#adb5bd'],
+    ['Autre',           '📦', '#8d99ae'],
+  ];
+  // Symbole d'un dossier ou projet précis (chemin exact)
+  const EXACT = {
+    'Voyage / Léna & Alex': ['❤️', '#e63946'],
+    'Voyage / Alex': ['🗺️', '#bc002d'],
+    'Voyage / Léna': ['🧭', '#f28482'],
+    'Espace - Alex / Projets': ['🚀', '#d97757'],
+    'Espace - Alex / Projets / Pro': ['💻', '#264653'],
+    'Espace - Alex / Projets / Pro / ZANTE': ['🌐', '#1a3fd8'],
+    'Espace - Alex / CV + LinkedIn': ['💼', '#4895ef'],
+    'Espace - Alex / CV + LinkedIn / CV': ['📄', '#4895ef'],
+    'Espace - Alex / Alternance': ['📈', '#3a86ff'],
+    'Espace - Léna / Inetum': ['🏢', '#3a86ff'],
+    'Espace - Léna / Autre': ['🗂️', '#8d99ae'],
+    'Espace - Alex / Projets / Pro / Clients': ['🤝', '#2a9d8f'],
+    'Espace - Alex / Projets / Perso': ['😊', '#e76f51'],
+  };
+  // Nom personnalisé de la tuile « Général » d'un dossier
+  const GENERAL = {
+    'Agent IA Vinted - Léna & Alex': { label: 'Agent IA', icon: '🤖', sub: 'dis « Salut » pour lancer l\'agent' },
+    'Bonne Santé - Léna & Alex': { hide: true }, // masqué, mais gardé dans Claude (pesée du samedi, journal, recettes)
+  };
+
+  // Description des dossiers qui ne sont pas des projets Claude
+  const FOLDER_DESC = {
+    'Espace - Alex': 'Tout ce qui concerne Alex : études, CV, projets, quotidien et tech.',
+    'Espace - Léna': 'Tout ce qui concerne Léna : Euridis, Inetum, santé et le reste.',
+    'Voyage': 'Tous les voyages : ceux d\'Alex, ceux de Léna et ceux à deux.',
+    'Voyage / Léna': 'Voyages perso de Léna.',
+    'Voyage / Léna & Alex': 'Voyages à deux.',
+    'Espace - Alex / CV + LinkedIn': 'CV et profil LinkedIn d\'Alex.',
+    'Espace - Alex / Projets': 'Projets pro (ZANTE et clients) et projets perso d\'Alex.',
+    'Espace - Alex / Projets / Pro': 'Micro-entreprise ZANTE et clients.',
+  };
+
+  // Dossiers d'artéfacts rattachés à un espace (tuile 🎨 dans le dossier + filtre de la barre latérale)
+  const ARTIFACT_FOLDERS = {
+    'Espace - Alex': '60918fcd-727d-4b9c-86dc-5ae9bda6fdf4',
+    'Espace - Léna': '46d45b96-2178-4444-bf71-d2ce3187ab80',
+    'Bonne Santé - Léna & Alex': '0a83bd9f-d6f9-4a0a-b6d2-8ad5e55086cb',
+    'Voyage': '284ef0d8-a646-411b-b435-aed9c7a51954',
+  };
+
+  // Discussions toujours visibles dans la barre latérale, quel que soit le projet choisi
+  const KEEP = ['To-do List', 'Organisation Claude'];
+
+  // Projets à ne pas afficher sur l'accueil (ils restent dans Claude)
+  const HIDE = ['Comment utiliser Claude'];
+
+  // Toujours rangés en dernier
+  const LAST = ['autre', 'autres', 'à trier'];
+  const rank = (name) => {
+    const n = name.toLowerCase();
+    const i = LAST.findIndex((k) => n === k || n.startsWith(k + ' '));
+    return i === -1 ? -1 : i;
+  };
+  const find = (name) => {
+    const n = name.toLowerCase();
+    const s = STYLES.find(([k]) => n.includes(k.toLowerCase()));
+    return s && { icon: s[1], color: s[2] };
+  };
+
+  // ===== Drapeaux des pays et des villes (voyages) =====
+  // Un sous-projet nommé comme un pays ou une ville reçoit le drapeau du pays.
+  const COUNTRIES = {
+    fr: 'france', jp: 'japon japan', gb: 'royaume-uni angleterre ecosse uk', us: 'etats-unis usa amerique',
+    es: 'espagne', it: 'italie', de: 'allemagne', pt: 'portugal', be: 'belgique', ch: 'suisse',
+    nl: 'pays-bas hollande', at: 'autriche', ie: 'irlande', gr: 'grece', hr: 'croatie', cz: 'tchequie',
+    pl: 'pologne', hu: 'hongrie', se: 'suede', no: 'norvege', dk: 'danemark', fi: 'finlande', is: 'islande',
+    tr: 'turquie', ma: 'maroc', tn: 'tunisie', dz: 'algerie', eg: 'egypte', sn: 'senegal', cm: 'cameroun',
+    ci: "cote d'ivoire", za: 'afrique du sud', ke: 'kenya', tz: 'tanzanie', mu: 'maurice', mg: 'madagascar',
+    re: 'reunion', ca: 'canada', mx: 'mexique', br: 'bresil', ar: 'argentine', pe: 'perou', cl: 'chili',
+    co: 'colombie', cu: 'cuba', do: 'republique dominicaine', cn: 'chine', kr: 'coree du sud coree',
+    th: 'thailande', vn: 'vietnam', id: 'indonesie bali', ph: 'philippines', my: 'malaisie', sg: 'singapour',
+    in: 'inde', lk: 'sri lanka', mv: 'maldives', ae: 'emirats arabes unis emirats', qa: 'qatar',
+    au: 'australie', nz: 'nouvelle-zelande', ru: 'russie', ua: 'ukraine', ro: 'roumanie', bg: 'bulgarie',
+    mt: 'malte', cy: 'chypre', lu: 'luxembourg', mc: 'monaco', hk: 'hong kong', tw: 'taiwan',
+  };
+  const CITIES = {
+    fr: 'paris strasbourg metz lyon marseille nice bordeaux lille toulouse nantes colmar mulhouse',
+    jp: 'tokyo kyoto osaka hiroshima nara sapporo okinawa',
+    gb: 'londres london edimbourg manchester liverpool', us: 'new york los angeles miami las vegas san francisco chicago',
+    es: 'barcelone madrid seville valence malaga', it: 'rome milan venise florence naples',
+    de: 'berlin munich francfort hambourg cologne', pt: 'lisbonne porto', be: 'bruxelles bruges anvers',
+    ch: 'geneve zurich bale lausanne', nl: 'amsterdam rotterdam', at: 'vienne salzbourg', ie: 'dublin',
+    gr: 'athenes santorin mykonos', hr: 'dubrovnik split zagreb', cz: 'prague', pl: 'cracovie varsovie',
+    hu: 'budapest', se: 'stockholm', no: 'oslo', dk: 'copenhague', tr: 'istanbul', ma: 'marrakech casablanca',
+    eg: 'le caire', ca: 'montreal quebec toronto vancouver', br: 'rio', cn: 'pekin shanghai', kr: 'seoul',
+    th: 'bangkok phuket', vn: 'hanoi', ae: 'dubai abu dhabi', au: 'sydney melbourne', ru: 'moscou',
+  };
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’]/g, "'");
+  const PLACES = [];
+  for (const src of [COUNTRIES, CITIES]) {
+    for (const [code, names] of Object.entries(src)) {
+      for (const n of splitNames(names)) PLACES.push([n, code]);
+    }
+  }
+  function splitNames(names) {
+    const multi = ['afrique du sud', 'republique dominicaine', 'coree du sud', 'emirats arabes unis', 'sri lanka',
+      'hong kong', 'new york', 'los angeles', 'las vegas', 'san francisco', 'le caire', 'abu dhabi', "cote d'ivoire"];
+    let rest = ' ' + names + ' ';
+    const out = [];
+    for (const m of multi) if (rest.includes(' ' + m + ' ')) { out.push(m); rest = rest.replace(' ' + m + ' ', ' '); }
+    return out.concat(rest.split(' ').filter(Boolean));
+  }
+  PLACES.sort((a, b) => b[0].length - a[0].length); // noms les plus longs d'abord
+  function flagOf(text) {
+    const t = ' ' + norm(text).replace(/[^a-z0-9' -]/g, ' ') + ' ';
+    for (const [n, code] of PLACES) {
+      if (new RegExp('[ -]' + n.replace(/[-']/g, '\\$&') + '[ -]').test(t)) return code;
+    }
+    return null;
+  }
+  const emojiFlag = (code) => code.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
+
+  // Le symbole vient d'abord du dernier niveau ("Santé"), sinon du chemin complet
+  function look(path) {
+    if (EXACT[path]) return { icon: EXACT[path][0], color: EXACT[path][1] };
+    const parts = path.split(SEP);
+    const last = parts[parts.length - 1];
+    const fl = flagOf(last);
+    if (fl) return { icon: 'flag:' + fl, color: '#00b4d8' };
+    const st = find(last) || find(path);
+    if (st) return st;
+    let h = 0;
+    for (const ch of path) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return { icon: '📁', color: `hsl(${h}, 55%, 60%)` };
+  }
+  let orgId = null;
+  let projects = [];
+  let allowed = new Set();           // discussions du projet actif
+  let active = localStorage.getItem(KEY);
+  let lastFetch = 0;
+  let newMode = false;               // accueil ouvert pour ranger une nouvelle discussion
+  const unknown = new Set();
+
+  // ---------- API claude.ai (mêmes cookies que la page) ----------
+  const api = async (path) => {
+    const r = await fetch('/api' + path, { credentials: 'include' });
+    if (!r.ok) throw new Error(r.status + ' ' + path);
+    return r.json();
+  };
+  const list = (x) => (Array.isArray(x) ? x : x && Array.isArray(x.data) ? x.data : []);
+
+  async function loadOrg() {
+    if (orgId) return;
+    const orgs = list(await api('/organizations'));
+    const org = orgs.find((o) => (o.capabilities || []).includes('chat')) || orgs[0];
+    orgId = org && org.uuid;
+  }
+
+  async function loadProjects() {
+    await loadOrg();
+    projects = list(await api(`/organizations/${orgId}/projects`))
+      .filter((p) => !p.archived_at)
+      .filter((p) => !HIDE.some((h) => p.name.trim().toLowerCase() === h.toLowerCase()))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  }
+
+  async function loadAllowed() {
+    lastFetch = Date.now();
+    unknown.clear();
+    if (!active || active === 'ALL') { allowed = new Set(); return; }
+    let convs;
+    try {
+      convs = list(await api(`/organizations/${orgId}/projects/${active}/conversations`));
+    } catch (e) {
+      convs = list(await api(`/organizations/${orgId}/chat_conversations`)).filter(
+        (c) => c.project_uuid === active || (c.project && c.project.uuid === active)
+      );
+    }
+    allowed = new Set(convs.map((c) => c.uuid));
+  }
+
+  // ---------- Masquage (affichage seulement) ----------
+  const idFrom = (href, kind) => {
+    const m = href && href.match(new RegExp('/' + kind + '/([0-9a-f-]{36})'));
+    return m && m[1];
+  };
+  const filtering = () => active && active !== 'ALL';
+
+  function apply() {
+    const on = filtering();
+    document.querySelectorAll('a[href*="/chat/"]').forEach((a) => {
+      if (a.closest('#up-home')) return;
+      const id = idFrom(a.getAttribute('href'), 'chat');
+      if (!id) return;
+      const title = (a.textContent || '').trim();
+      const keep = KEEP.some((k) => title.startsWith(k));
+      const hide = on && !keep && !allowed.has(id);
+      (a.closest('li') || a).style.display = hide ? 'none' : '';
+      if (hide && !unknown.has(id)) { unknown.add(id); maybeRefresh(); }
+    });
+    const activeName = ((projects.find((x) => x.uuid === active) || {}).name || '');
+    document.querySelectorAll('a[href*="/artifacts?folder="]').forEach((a) => {
+      if (a.closest('#up-home')) return;
+      const m = (a.getAttribute('href') || '').match(/folder=([0-9a-f-]{36})/);
+      if (!m) return;
+      const key = Object.keys(ARTIFACT_FOLDERS).find((k) => ARTIFACT_FOLDERS[k] === m[1]);
+      const show = !on || !key || activeName === key || activeName.startsWith(key + SEP);
+      (a.closest('li') || a).style.display = show ? '' : 'none';
+    });
+    document.querySelectorAll('a[href*="/project/"]').forEach((a) => {
+      if (a.closest('#up-home')) return;
+      const id = idFrom(a.getAttribute('href'), 'project');
+      if (!id) return;
+      (a.closest('li') || a).style.display = on && id !== active ? 'none' : '';
+    });
+    updateButton();
+  }
+
+  // Une nouvelle discussion apparaît : on recharge la liste (max toutes les 8 s)
+  function maybeRefresh() {
+    if (Date.now() - lastFetch < 8000) return;
+    loadAllowed().then(apply).catch(() => {});
+  }
+
+  let scheduled = false;
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => { scheduled = false; apply(); decorateTasks(); decorateArtifacts(); });
+  }
+
+
+  // ---------- Tâches planifiées : cartes avec symbole ----------
+  // Le symbole = le premier emoji du nom de la tâche. Couleur choisie ci-dessous (sinon gris).
+  const TASK_COLORS = { '🃏': '#e63946', '⚖️': '#2a9d8f', '🗂️': '#7b2cbf', '📅': '#3a86ff', '💰': '#2d6a4f', '✈️': '#0077b6' };
+  const EMOJI_RE = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})️?(?:‍\p{Extended_Pictographic}️?)*)\s*/u;
+  function stripLead(root, emo) {
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = tw.nextNode())) {
+      if (!n.nodeValue.trim()) continue;
+      const m = n.nodeValue.match(EMOJI_RE);
+      if (m && m[1].replace(/️/g, '') === emo.replace(/️/g, '')) n.nodeValue = n.nodeValue.slice(m[0].length);
+      return;
+    }
+  }
+  function decorateTasks() {
+    if (!location.pathname.startsWith('/scheduled-task')) return;
+    document.querySelectorAll('a[href*="/scheduled-task/trig_"]').forEach((a) => {
+      let card = a.parentElement;
+      while (card && card !== document.body && !/Chaque|Tous les|Une fois|Actif|En pause/.test(card.textContent.replace(a.textContent, ''))) card = card.parentElement;
+      if (!card || card === document.body || card.offsetHeight > 400) return;
+      let emo = card.dataset.upEmo;
+      if (!emo) {
+        const m = a.textContent.match(EMOJI_RE);
+        if (!m) return;
+        emo = m[1];
+        card.dataset.upEmo = emo;
+        const color = TASK_COLORS[emo] || TASK_COLORS[emo.replace(/️/g, '')] || '#8d99ae';
+        card.classList.add('up-task');
+        card.style.setProperty('--up-c', color);
+        const ic = document.createElement('div');
+        ic.className = 'up-task-ic';
+        ic.textContent = emo;
+        ic.setAttribute('aria-hidden', 'true');
+        card.prepend(ic);
+      }
+      // Retire le symbole en double au début du titre et de la description
+      stripLead(a, emo);
+      [...card.children].forEach((c) => { if (!c.classList.contains('up-task-ic') && !c.contains(a)) stripLead(c, emo); });
+      card.querySelectorAll('div,p,span').forEach((d) => { if (!d.contains(a) && !d.classList.contains('up-task-ic') && d.children.length === 0) stripLead(d, emo); });
+    });
+  }
+
+
+  // ---------- Page Artéfacts : dossiers avec symbole, rangement par dossier ----------
+  // [nom du dossier, symbole, couleur]  (flag-jp = drapeau japonais en image)
+  const ART_FOLDERS = {
+    'Artéfacts Alex': ['flag-jp', '#bc002d'],
+    'Artéfacts Léna': ['🌸', '#f28482'],
+    'Artéfacts Voyage': ['✈️', '#00b4d8'],
+    'Artéfacts Salle & repas': ['🥗', '#52b788'],
+    'Artéfacts Applications': ['📱', '#ec5fa6'],
+    'Archives': ['📦', '#8d99ae'],
+    'Cours': ['🎓', '#9b5de5'],
+    'Pro': ['💻', '#2a9d8f'],
+    'Autre': ['🗂️', '#8d99ae'],
+  };
+  const JP_SVG = '<svg viewBox="0 0 30 20" width="22" height="15" style="border-radius:2px;box-shadow:0 1px 2px #0006"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>';
+  function decorateArtifacts() {
+    if (location.pathname !== '/artifacts') return;
+    const atRoot = !/[?&]folder=/.test(location.search);
+    const searching = [...document.querySelectorAll('main input')].some((i) => i.value && i.value.trim());
+    document.querySelectorAll('main a[aria-label]').forEach((a) => {
+      const label = a.getAttribute('aria-label');
+      if (/accéder au dossier$/.test(label)) return; // petit lien « dans X » sous le titre
+      let row = a.parentElement;
+      while (row && row.tagName !== 'MAIN' && !row.querySelector('button[aria-label^="Plus d"]')) row = row.parentElement;
+      if (!row || row.tagName === 'MAIN') return;
+      // À la racine : on ne montre que les dossiers principaux et les artéfacts pas encore rangés
+      const nested = /, dans /.test(label);
+      const hide = atRoot && !searching && nested;
+      // La case entière de la liste ou de la grille (pour ne pas laisser de trou)
+      let cell = row;
+      while (cell.parentElement && cell.parentElement.tagName !== 'MAIN' && cell.parentElement.children.length < 2) cell = cell.parentElement;
+      cell.classList.toggle('up-af-hide', hide);
+      const fm = label.match(/^(.*), dossier(?:, dans .*)?$/);
+      if (!fm) { row.classList.add('up-af-item'); return; }
+      if (row.dataset.upAf === String(row.offsetHeight > 110)) return;
+      row.dataset.upAf = String(row.offsetHeight > 110);
+      row.querySelectorAll('.up-af-ic').forEach((x) => x.remove());
+      row.querySelectorAll('[style*="visibility"]').forEach((v) => { v.style.visibility = ''; });
+      const [icon, color] = ART_FOLDERS[fm[1]] || ['📁', '#e9c46a'];
+      row.classList.add('up-af');
+      row.style.setProperty('--up-c', color);
+      const grid = row.offsetHeight > 110;
+      row.classList.toggle('up-af-grid', grid);
+      // L'icône du dossier à côté du nom : l'élément [data-artifact-mark] hors de l'aperçu (vue liste comme grille)
+      let holder = [...row.querySelectorAll('[data-artifact-mark]')].find((m) => !m.closest('[data-cds="CardMedia"]') && m.offsetParent !== null);
+      if (!holder) {
+        // secours : l'élément vide juste avant le nom du dossier
+        const name = [...row.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === fm[1] && x.offsetParent !== null);
+        for (let n = name, i = 0; !holder && n && n !== row && i < 5; i++, n = n.parentElement) {
+          const prev = n.previousElementSibling;
+          if (prev && !prev.textContent.trim() && prev.offsetWidth >= 14 && prev.offsetWidth <= 80) holder = prev;
+        }
+      }
+      if (!holder) return;
+      const t = document.createElement('span');
+      t.className = 'up-af-ic';
+      t.setAttribute('aria-hidden', 'true');
+      if (icon === 'flag-jp') t.innerHTML = JP_SVG; else t.textContent = icon;
+      const hs = Math.max(holder.offsetWidth, holder.offsetHeight);
+      if (hs) { t.style.width = t.style.height = Math.max(hs, 28) + 'px'; t.style.fontSize = Math.round(Math.max(hs, 28) * 0.58) + 'px'; t.style.borderRadius = '28%'; }
+      if (/^(svg|img)$/i.test(holder.tagName)) {
+        // icône sans conteneur : on la cache et on pose la tuile par-dessus
+        const box = holder.parentElement;
+        if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+        holder.style.visibility = 'hidden';
+        t.style.left = (holder.offsetLeft + holder.offsetWidth / 2) + 'px';
+        t.style.top = (holder.offsetTop + holder.offsetHeight / 2) + 'px';
+        box.appendChild(t);
+      } else {
+        if (getComputedStyle(holder).position === 'static') holder.style.position = 'relative';
+        holder.style.overflow = 'visible';
+        holder.style.background = 'transparent';
+        [...holder.children].forEach((c) => { c.style.visibility = 'hidden'; });
+        holder.appendChild(t);
+      }
+    });
+  }
+
+  // ---------- Bouton flottant ----------
+  function addButton() {
+    if (document.getElementById('up-btn')) return;
+    const b = document.createElement('button');
+    b.id = 'up-btn';
+    b.onclick = () => openHome();
+    Object.assign(b.style, {
+      position: 'fixed', right: '12px', bottom: '96px', zIndex: 99998,
+      maxWidth: '55vw', padding: '8px 12px', borderRadius: '999px',
+      border: '1px solid #555', background: '#2a2a2a', color: '#fff',
+      font: '600 13px system-ui, sans-serif', overflow: 'hidden',
+      whiteSpace: 'nowrap', textOverflow: 'ellipsis', boxShadow: '0 2px 10px #0006',
+    });
+    document.body.appendChild(b);
+    updateButton();
+  }
+
+  function updateButton() {
+    const b = document.getElementById('up-btn');
+    if (!b) return;
+    const p = projects.find((x) => x.uuid === active);
+    b.textContent = '📁 ' + (p ? p.name : 'Tous les projets');
+  }
+
+  // ---------- Écran d'accueil ----------
+  // Arbre des projets : "Espace - Léna / Euridis / Cours" → 3 niveaux
+  function tree() {
+    const root = { name: '', path: [], project: null, children: new Map() };
+    for (const p of projects) {
+      let node = root;
+      for (const part of p.name.split(SEP).map((s) => s.trim()).filter(Boolean)) {
+        if (!node.children.has(part)) {
+          node.children.set(part, { name: part, path: [...node.path, part], project: null, children: new Map() });
+        }
+        node = node.children.get(part);
+      }
+      node.project = p;
+    }
+    return root;
+  }
+  const countProjects = (n) => (n.project ? 1 : 0) + [...n.children.values()].reduce((s, c) => s + countProjects(c), 0);
+  const hasActive = (n) => (n.project && n.project.uuid === active) || [...n.children.values()].some(hasActive);
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---------- Animations ----------
+  function addStyle() {
+    if (document.getElementById('up-style')) return;
+    const css = `
+
+
+      .up-af { border-left: 4px solid var(--up-c) !important; border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--up-c) 14%, transparent), transparent 60%) !important; transition: transform .2s cubic-bezier(.3,1.4,.5,1), box-shadow .2s; animation: upPop .4s cubic-bezier(.2,.9,.25,1.15) backwards; }
+      .up-af:hover { transform: translateX(4px) scale(1.01); box-shadow: 0 8px 22px -14px var(--up-c); }
+      .up-af-ic { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 19px; line-height: 1;
+        background: color-mix(in srgb, var(--up-c) 25%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--up-c) 50%, transparent); transition: transform .25s cubic-bezier(.3,1.6,.5,1); pointer-events: none; }
+      .up-af:hover .up-af-ic { transform: translate(-50%,-50%) rotate(-8deg) scale(1.12); }
+      .up-af.up-af-grid { border-left: 0 !important; border-top: 4px solid var(--up-c) !important; border-radius: 16px; background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--up-c) 16%, transparent)) !important; }
+      .up-af.up-af-grid:hover { transform: translateY(-4px) scale(1.015); }
+      .up-af-grid .up-af-ic { width: 44px; height: 44px; font-size: 24px; border-radius: 13px; }
+      .up-af-hide { display: none !important; }
+      .up-af-item { transition: transform .2s; border-radius: 12px; }
+      .up-af-item:hover { transform: translateX(4px); }
+      .up-task { position: relative; padding-left: 78px !important; border-left: 4px solid var(--up-c) !important; transition: transform .2s cubic-bezier(.3,1.4,.5,1), box-shadow .2s; animation: upPop .45s cubic-bezier(.2,.9,.25,1.15) backwards; }
+      .up-task:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 10px 26px -12px var(--up-c); }
+      .up-task-ic { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; line-height: 1;
+        background: color-mix(in srgb, var(--up-c) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--up-c) 45%, transparent); transition: transform .25s cubic-bezier(.3,1.6,.5,1); pointer-events: none; }
+      .up-task:hover .up-task-ic { transform: translateY(-50%) rotate(-8deg) scale(1.12); }
+      #up-home { animation: upFade .22s ease-out backwards; }
+      #up-home.up-out { animation: upFadeOut .18s ease-in forwards; pointer-events: none; }
+      @keyframes upFade { from { opacity: 0; } }
+      @keyframes upFadeOut { to { opacity: 0; transform: scale(1.02); } }
+
+      .up-view { animation: upIn .34s cubic-bezier(.2,.8,.2,1) backwards; }
+      .up-view.from-right { --dx: 46px; --dy: 0px; }
+      .up-view.from-left  { --dx: -46px; --dy: 0px; }
+      @keyframes upIn { from { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 10px)); } }
+      .up-view.up-leave { animation: upLeave .14s ease-in forwards; }
+      @keyframes upLeave { to { opacity: 0; transform: translateX(var(--lx, 0px)); } }
+
+      .up-tile {
+        animation: upPop .45s cubic-bezier(.2,.9,.25,1.15) backwards;
+        transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, background .2s;
+        will-change: transform;
+      }
+      @keyframes upPop { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+      .up-tile:hover { transform: translateY(-5px); box-shadow: 0 14px 30px -14px var(--c); background: #2a2a2a !important; }
+      .up-tile:active { transform: translateY(-1px) scale(.96); transition-duration: .08s; }
+      .up-tile .up-ic { transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+      .up-tile:hover .up-ic { transform: scale(1.15) rotate(-6deg); }
+      .up-tile.up-picked { animation: upPick .22s ease-out forwards; }
+      @keyframes upPick { 40% { transform: scale(1.06); } 100% { transform: scale(1.1); opacity: 0; } }
+
+      .up-small { transition: transform .15s, background .15s; }
+      .up-small:hover { background: #2e2e2e !important; }
+      .up-small:active { transform: scale(.9); }
+      .up-crumb { transition: opacity .15s; }
+      .up-crumb:hover { opacity: 1 !important; }
+
+      #up-btn { animation: upBtn .45s cubic-bezier(.2,.9,.25,1.2) backwards; transition: transform .18s, box-shadow .18s; }
+      #up-btn:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 6px 18px #0009; }
+      #up-btn:active { transform: scale(.94); }
+      @keyframes upBtn { from { opacity: 0; transform: translateY(24px); } }
+
+      @media (prefers-reduced-motion: reduce) {
+        #up-home, #up-home *, #up-btn { animation: none !important; transition: none !important; }
+      }`;
+    const st = document.createElement('style');
+    st.id = 'up-style';
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  function toast(msg) {
+    const t = el('div', {
+      position: 'fixed', left: '50%', bottom: '30px', transform: 'translateX(-50%)', zIndex: 100000,
+      background: '#333', color: '#fff', padding: '12px 16px', borderRadius: '12px',
+      font: '14px system-ui', maxWidth: '90vw', boxShadow: '0 4px 16px #0008',
+    }, msg);
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  }
+
+  function el(tag, style, text) {
+    const e = document.createElement(tag);
+    if (style) Object.assign(e.style, style);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  const cardStyle = {
+    display: 'block', width: '100%', textAlign: 'left', padding: '16px',
+    margin: '0 0 10px', borderRadius: '14px', border: '1px solid #444',
+    background: '#232323', color: '#fff', font: '600 16px system-ui, sans-serif',
+    cursor: 'pointer',
+  };
+
+  function card(title, st, isActive, sub, desc) {
+    const c = el('button', {
+      ...cardStyle, margin: 0, position: 'relative',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+      gap: '12px', minHeight: '150px', textAlign: 'center',
+      borderTop: `5px solid ${st.color}`,
+      ...(isActive ? { borderColor: st.color, borderWidth: '2px', borderTopWidth: '5px' } : {}),
+    });
+    c.className = 'up-tile';
+    c.style.setProperty('--c', st.color);
+    const ic = el('div', {
+      width: '56px', height: '56px', borderRadius: '16px',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: '30px', background: st.color + '33',
+    }, st.icon === 'flag-jp' || st.icon.startsWith('flag:') ? null : st.icon);
+    if (st.icon.startsWith('flag:')) {
+      // image du drapeau (Windows n'affiche pas les drapeaux emoji), sinon emoji
+      const code = st.icon.slice(5);
+      const img = el('img', { width: '36px', height: '24px', objectFit: 'cover', borderRadius: '3px', boxShadow: '0 1px 3px #0006' });
+      img.alt = emojiFlag(code);
+      img.src = 'https://flagcdn.com/w80/' + code + '.png';
+      img.onerror = () => { ic.textContent = emojiFlag(code); };
+      ic.appendChild(img);
+    }
+    if (st.icon === 'flag-jp') {
+      ic.innerHTML = '<svg viewBox="0 0 30 20" width="36" height="24" style="border-radius:3px;box-shadow:0 1px 3px #0006"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>';
+    }
+    ic.className = 'up-ic';
+    if (st.color.startsWith('hsl')) ic.style.background = st.color.replace('hsl', 'hsla').replace(')', ', 0.2)');
+    const txt = el('div', null);
+    txt.appendChild(el('div', { lineHeight: 1.3 }, title));
+    if (desc) txt.appendChild(el('div', {
+      font: '12px/1.35 system-ui, sans-serif', opacity: 0.55, marginTop: '5px',
+      display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+    }, desc));
+    if (sub) txt.appendChild(el('div', { font: '13px system-ui', opacity: 0.6, marginTop: '4px' }, sub));
+    c.append(ic, txt);
+    if (isActive) c.appendChild(el('div', {
+      position: 'absolute', top: '6px', right: '10px', fontSize: '18px', lineHeight: 1,
+    }, '👀'));
+    return c;
+  }
+
+  // dir : 1 = on entre dans un dossier, -1 = on remonte, 0 = ouverture
+  async function openHome(path = [], dir = 0) {
+    addStyle();
+    let o = document.getElementById('up-home');
+    if (o && o.classList.contains('up-out')) { o.remove(); o = null; }
+    if (!o) {
+      o = el('div', {
+        position: 'fixed', inset: 0, zIndex: 99999, background: '#141414',
+        color: '#fff', overflowY: 'auto', overflowX: 'hidden', padding: '24px 18px 40px',
+        font: '15px system-ui, sans-serif',
+      });
+      o.id = 'up-home';
+      document.body.appendChild(o);
+    } else {
+      const old = o.querySelector('.up-view');
+      if (old) {
+        old.style.setProperty('--lx', (dir > 0 ? -30 : dir < 0 ? 30 : 0) + 'px');
+        old.classList.add('up-leave');
+        await wait(130);
+        old.remove();
+      }
+    }
+    const view = el('div');
+    view.className = 'up-view' + (dir > 0 ? ' from-right' : dir < 0 ? ' from-left' : '');
+    const small = { ...cardStyle, width: 'auto', margin: 0, padding: '8px 12px' };
+    const smallBtn = (txt) => { const b = el('button', small, txt); b.className = 'up-small'; return b; };
+
+    // Trouver le niveau actuel (si un chemin n'existe plus, on remonte)
+    let node = tree();
+    for (const part of path) {
+      if (!node.children.has(part)) break;
+      node = node.children.get(part);
+    }
+    path = node.path;
+
+    // En-tête : retour + fil d'Ariane cliquable + fermer
+    const head = el('div', {
+      display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap',
+      maxWidth: '1100px', margin: '0 auto 18px',
+    });
+    if (path.length) {
+      const back = smallBtn('←');
+      back.onclick = () => openHome(path.slice(0, -1), -1);
+      head.appendChild(back);
+    }
+    const crumbs = el('div', { flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' });
+    const levels = [['Mes projets', []], ...path.map((p, i) => [p, path.slice(0, i + 1)])];
+    levels.forEach(([label, target], i) => {
+      const last = i === levels.length - 1;
+      const c = el('span', {
+        font: last ? '700 22px system-ui' : '500 16px system-ui',
+        opacity: last ? 1 : 0.6, cursor: last ? 'default' : 'pointer',
+      }, label);
+      c.className = 'up-crumb';
+      if (!last) c.onclick = () => openHome(target, -1);
+      crumbs.appendChild(c);
+      if (!last) crumbs.appendChild(el('span', { opacity: 0.4 }, '›'));
+    });
+    head.appendChild(crumbs);
+    const close = smallBtn('✕');
+    close.onclick = () => { newMode = false; closeHome(); };
+    head.appendChild(close);
+    view.appendChild(head);
+    if (newMode) {
+      view.appendChild(el('div', {
+        maxWidth: '1100px', margin: '-6px auto 16px', padding: '10px 14px', borderRadius: '12px',
+        background: '#d977571f', border: '1px solid #d9775766', font: '14px system-ui',
+      }, '💬 Nouvelle discussion : choisis le projet où la ranger.'));
+    }
+
+    const grid = el('div', {
+      display: 'grid', gap: '12px', maxWidth: '1100px', margin: '0 auto',
+      gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 42vw), 1fr))',
+    });
+    view.appendChild(grid);
+
+    if (!projects.length) view.appendChild(el('div', { opacity: 0.7 }, 'Aucun projet trouvé (connecte-toi à claude.ai puis recharge la page).'));
+
+    // Le projet "parent" lui-même (ses discussions à lui)
+    const g = GENERAL[path.join(SEP)] || {};
+    if (path.length && node.project && !g.hide) {
+      const st = look(path.join(SEP));
+      const c = card(g.label || 'Général', { ...st, icon: g.icon || '📌' }, node.project.uuid === active, g.sub || 'anciennes discussions');
+      c.onclick = () => select(node.project, c);
+      grid.appendChild(c);
+    }
+
+    // Les sous-niveaux (Autre / À trier à la fin)
+    const kids = [...node.children.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'fr'));
+    for (const child of kids) {
+      // Nombre de tuiles visibles dans le dossier (Général / Agent IA compris, sauf s'il est masqué)
+      const hidden = (GENERAL[child.path.join(SEP)] || {}).hide;
+      const n = child.children.size + (child.project && !hidden ? 1 : 0);
+      const folder = child.children.size > 0;
+      const desc = FOLDER_DESC[child.path.join(SEP)] || (child.project && (child.project.description || '').trim()) || '';
+      const c = card(child.name, look(child.path.join(SEP)), hasActive(child), folder ? n + (n > 1 ? ' sous-projets' : ' sous-projet') + ' ›' : null, desc);
+      c.onclick = () => (folder ? openHome(child.path, 1) : select(child.project, c));
+      grid.appendChild(c);
+    }
+
+    // Dossier d'artéfacts de cet espace
+    const folderId = ARTIFACT_FOLDERS[path.join(SEP)];
+    if (folderId) {
+      const art = card('Artéfacts', { icon: '🎨', color: '#ff70a6' }, false, null, 'Les documents, affiches et pages créés pour cet espace.');
+      art.onclick = async () => { art.classList.add('up-picked'); await wait(170); closeHome(); location.href = '/artifacts?folder=' + folderId; };
+      grid.appendChild(art);
+    }
+
+    // Ajouter un sous-projet ici
+    if (path.length) {
+      const add = card('Ajouter un sous-projet', { icon: '＋', color: '#666666' }, false, 'dans « ' + path[path.length - 1] + ' »');
+      add.style.borderStyle = 'dashed';
+      add.onclick = () => {
+        const prefix = path.join(SEP) + SEP;
+        if (navigator.clipboard) navigator.clipboard.writeText(prefix).catch(() => {});
+        sessionStorage.setItem('unProjet.toast', 'Nom copié : « ' + prefix + ' ». Clique sur « Nouveau projet », colle ce nom et ajoute la fin (ex. Santé).');
+        closeHome();
+        location.href = '/projects';
+      };
+      grid.appendChild(add);
+    } else {
+      const all = el('button', {
+        ...cardStyle, background: 'transparent', borderStyle: 'dashed',
+        display: 'block', maxWidth: '1100px', margin: '20px auto 0', textAlign: 'center',
+      }, 'Tout afficher (comme avant)');
+      all.onclick = () => select(null);
+      all.className = 'up-small';
+      if (newMode) {
+        const free = el('button', {
+          ...cardStyle, background: 'transparent', borderStyle: 'dashed',
+          display: 'block', maxWidth: '1100px', margin: '20px auto 0', textAlign: 'center',
+        }, '💬 Discussion libre (sans projet)');
+        free.className = 'up-small';
+        free.onclick = () => { newMode = false; closeHome(); };
+        view.appendChild(free);
+        all.style.marginTop = '10px';
+      }
+      view.appendChild(all);
+    }
+    // Apparition en cascade des tuiles
+    [...grid.children].forEach((t, i) => { t.style.animationDelay = (60 + i * 40) + 'ms'; });
+    o.appendChild(view);
+    o.scrollTop = 0;
+  }
+
+  function closeHome() {
+    const o = document.getElementById('up-home');
+    if (!o || o.classList.contains('up-out')) return;
+    o.classList.add('up-out');
+    setTimeout(() => o.remove(), 190);
+  }
+
+  async function select(p, tile) {
+    newMode = false;
+    active = p ? p.uuid : 'ALL';
+    localStorage.setItem(KEY, active);
+    if (tile) { tile.classList.add('up-picked'); await wait(170); }
+    closeHome();
+    try { await loadAllowed(); } catch (e) { console.warn('[UnProjet]', e); }
+    apply();
+    sessionStorage.setItem('unProjet.skip', '1');
+    location.href = p ? '/project/' + p.uuid : '/new';
+  }
+
+  // ---------- Démarrage ----------
+  async function init() {
+    try {
+      await loadProjects();
+      if (active && active !== 'ALL' && !projects.some((p) => p.uuid === active)) {
+        active = null;
+        localStorage.removeItem(KEY);
+      }
+      await loadAllowed();
+    } catch (e) {
+      console.warn('[UnProjet]', e);
+    }
+    addStyle();
+    addButton();
+    apply();
+    const msg = sessionStorage.getItem('unProjet.toast');
+    if (msg) { sessionStorage.removeItem('unProjet.toast'); toast(msg); }
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+
+    // Navigation interne du site (sans rechargement)
+    let url = location.href;
+    let path = location.pathname;
+    setInterval(() => {
+      if (location.href !== url) {
+        url = location.href;
+        loadAllowed().then(apply).catch(() => {});
+        // Nouvelle discussion lancée depuis le site (bouton Créer, Ctrl+Maj+O…) : on demande où la ranger
+        if (location.pathname === '/new' && path !== '/new' && !document.getElementById('up-home')) {
+          newMode = true;
+          openHome();
+        }
+        path = location.pathname;
+      }
+    }, 400);
+
+    // Écran d'accueil à chaque ouverture de claude.ai (sauf juste après un choix de projet)
+    const justPicked = sessionStorage.getItem('unProjet.skip');
+    sessionStorage.removeItem('unProjet.skip');
+    const onHomePage = location.pathname === '/' || location.pathname === '/new';
+    // Lien direct vers un espace depuis Notre QG : claude.ai/new#espace=Espace%20-%20Alex
+    const m = location.hash.match(/^#espace=(.+)$/);
+    if (m) {
+      const want = decodeURIComponent(m[1]).split(SEP);
+      history.replaceState(null, '', location.pathname + location.search);
+      newMode = onHomePage;
+      openHome(want);
+    } else if (!active || (onHomePage && !justPicked)) {
+      newMode = onHomePage; // la page d'accueil de claude.ai = une nouvelle discussion
+      openHome();
+    }
+  }
+
+  init();
+})();
