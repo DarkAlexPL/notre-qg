@@ -382,7 +382,8 @@ function renderTiles(){
     html+=`${head}<div class="grid" style="margin-top:12px">${l.map(([i,t,d,w,u])=>`<a class="tile" href="${esc(u)}" target="_blank" rel="noopener" style="--c:var(--${w})"><span class="ic" aria-hidden="true">${i}</span><span><span class="tt">${esc(t)}</span><span class="td">${esc(d)}</span><span class="tag">${esc(WHO[w])}</span></span><span class="go" aria-hidden="true">›</span></a>`).join("")}</div>`;
   }
   const sp=SPACES.filter(([i,n,p,w])=>rank(w)<2&&hit(n,"claude espace projet")).sort((a,b)=>rank(a[3])-rank(b[3]));
-  if(sp.length){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${sp.map(([i,n,p,w])=>`<a class="chip" data-sp="${esc(p)}" data-n="${esc(n)}" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
+  const allp=hit("Tous les projets","claude onglet liste projets");
+  if(sp.length||allp){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${allp?`<a class="chip" href="https://claude.ai/projects" target="_blank" rel="noopener"><span class="dot d-both"></span><span aria-hidden="true">🗂️</span>Tous les projets</a>`:""}${sp.map(([i,n,p,w])=>`<a class="chip" data-sp="${esc(p)}" data-n="${esc(n)}" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
   $("tiles").innerHTML=any?html:`<p class="none">Rien ne correspond à « ${esc($("q").value.trim())} ».</p>`;
 }
 $("q").oninput=renderTiles;
