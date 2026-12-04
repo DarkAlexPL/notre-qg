@@ -383,7 +383,7 @@ function renderTiles(){
   }
   const sp=SPACES.filter(([i,n,p,w])=>rank(w)<2&&hit(n,"claude espace projet")).sort((a,b)=>rank(a[3])-rank(b[3]));
   const allp=hit("Tous les projets","claude onglet liste projets");
-  if(sp.length||allp){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${allp?`<a class="chip" href="https://claude.ai/projects" target="_blank" rel="noopener"><span class="dot d-both"></span><span aria-hidden="true">🗂️</span>Tous les projets</a>`:""}${sp.map(([i,n,p,w])=>`<a class="chip" data-sp="${esc(p)}" data-n="${esc(n)}" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
+  if(sp.length||allp){any=true;html+=`<h2>Raccourcis Claude</h2><div class="chips">${allp?`<a class="chip" data-sp="*" data-n="Tous les projets" href="https://claude.ai/new" target="_blank" rel="noopener"><span class="dot d-both"></span><span aria-hidden="true">🗂️</span>Tous les projets</a>`:""}${sp.map(([i,n,p,w])=>`<a class="chip" data-sp="${esc(p)}" data-n="${esc(n)}" href="https://claude.ai/new#espace=${encodeURIComponent(p)}" target="_blank" rel="noopener"><span class="dot d-${w}"></span><span aria-hidden="true">${i.startsWith("flag:")?`<img class="flag" src="https://flagcdn.com/w40/${i.slice(5)}.png" alt="">`:i}</span>${esc(n)}</a>`).join("")}</div>`}
   $("tiles").innerHTML=any?html:`<p class="none">Rien ne correspond à « ${esc($("q").value.trim())} ».</p>`;
 }
 $("q").oninput=renderTiles;
@@ -519,7 +519,7 @@ $("pwform").onsubmit=async e=>{
   if(error){$("pwmsg").textContent="Impossible d'enregistrer : "+(error.message||"réessaie.");return}
   $("pw1").value=$("pw2").value="";$("pwmsg").textContent="C'est enregistré ✅ Tu peux maintenant te connecter avec ton adresse et ce mot de passe partout.";
 };
-$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch()||/Firefox|FxiOS/i.test(navigator.userAgent))return; /* Firefox = ton script Claude Espaces (Tampermonkey) s'en charge, comme sur PC */e.preventDefault();mpOpen(a.dataset.sp)});
+$("tiles").addEventListener("click",e=>{const a=e.target.closest("a.chip[data-sp]");if(!a||!touch()||/Firefox|FxiOS/i.test(navigator.userAgent))return; /* Firefox = ton script Claude Espaces (Tampermonkey) s'en charge, comme sur PC */e.preventDefault();mpOpen(a.dataset.sp==="*"?null:a.dataset.sp)});
 $("mp").onclick=e=>{const g=e.target.closest("[data-go]"),u=e.target.closest("[data-up]");
   if(g){mpPath.push(+g.dataset.go);mpRender()}else if(u){mpPath=mpPath.slice(0,+u.dataset.up);mpRender()}
   else if(e.target.closest("#mpBack")){mpPath.pop();mpRender()}else if(e.target.closest("#mpX")||e.target.closest("a.mp-card,a.mp-line"))mpClose()};
