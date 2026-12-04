@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.10
+// @version      3.11
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,7 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.10');
+  document.documentElement.setAttribute('data-claude-espaces', '3.11');
 
   const KEY = 'unProjet.actif';      // uuid du projet actif, ou 'ALL'
   const SEP = ' / ';                 // séparateur des sous-projets : "Euridis / Cours"
@@ -353,7 +353,9 @@
       const grid = row.offsetHeight > 110;
       row.classList.toggle('up-af-grid', grid);
       // L'icône du dossier à côté du nom (claude.ai : [data-artifact-folder-icon])
-      let holder = [...row.querySelectorAll('[data-artifact-folder-icon]')].find((m) => !m.closest('[data-cds="CardMedia"]'));
+      // (les miniatures d'aperçu sont dans un bloc aria-hidden ; l'icône à côté du nom est la dernière de la carte)
+      const icons = [...row.querySelectorAll('[data-artifact-folder-icon]')];
+      let holder = icons.filter((m) => !m.closest('[aria-hidden="true"]')).pop() || icons.pop();
       if (!holder) {
         // secours : l'élément vide juste avant le nom du dossier
         const name = [...row.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === fm[1] && x.offsetParent !== null);
