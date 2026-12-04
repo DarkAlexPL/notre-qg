@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.9
+// @version      3.10
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -13,6 +13,9 @@
 
 (function () {
   'use strict';
+  // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
+  if (document.documentElement.hasAttribute('data-claude-espaces')) return;
+  document.documentElement.setAttribute('data-claude-espaces', '3.10');
 
   const KEY = 'unProjet.actif';      // uuid du projet actif, ou 'ALL'
   const SEP = ' / ';                 // séparateur des sous-projets : "Euridis / Cours"

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         QG – Sync projets
 // @namespace    zantedev
-// @version      3.1
+// @version      3.2
 // @description  Script commun Alex & Léna : envoie la liste des projets Claude au QG (écran « Mes projets »), demande une fois qui utilise l'appareil et masque l'espace de l'autre, garde « Organisation QG » toujours visible et met une bulle 💬 sur Organisation Claude et Organisation QG.
 // @author       Alex – ZANTE
 // @homepageURL  https://darkalexpl.github.io/notre-qg/
@@ -17,8 +17,10 @@
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @connect      kjmgypsbjwjwohhcwmlt.supabase.co
+// @require      https://darkalexpl.github.io/notre-qg/claude-espaces.user.js?v=3.10
 // ==/UserScript==
 
+// Il charge aussi le script « Claude Espaces » (accueil en espaces, symboles, tâches, artéfacts) : rien d'autre à installer.
 // Un seul script pour Alex et Léna, mis à jour automatiquement depuis le site du QG.
 // Au premier lancement sur un appareil, il demande : 1) qui utilise l'appareil, 2) la clé de synchro (jamais publiée ici).
 // Pour changer ensuite : menu Tampermonkey > « QG : changer de personne » / « QG : changer la clé de synchro ».
