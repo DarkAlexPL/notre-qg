@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.8
+// @version      3.9
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -344,17 +344,13 @@
       cell.classList.toggle('up-af-hide', hide);
       const fm = label.match(/^(.*), dossier(?:, dans .*)?$/);
       if (!fm) { row.classList.add('up-af-item'); return; }
-      if (row.dataset.upAf === String(row.offsetHeight > 110)) return;
-      row.dataset.upAf = String(row.offsetHeight > 110);
-      row.querySelectorAll('.up-af-ic').forEach((x) => x.remove());
-      row.querySelectorAll('[style*="visibility"]').forEach((v) => { v.style.visibility = ''; });
       const [icon, color] = ART_FOLDERS[fm[1]] || ['📁', '#e9c46a'];
       row.classList.add('up-af');
       row.style.setProperty('--up-c', color);
       const grid = row.offsetHeight > 110;
       row.classList.toggle('up-af-grid', grid);
-      // L'icône du dossier à côté du nom : l'élément [data-artifact-mark] hors de l'aperçu (vue liste comme grille)
-      let holder = [...row.querySelectorAll('[data-artifact-mark]')].find((m) => !m.closest('[data-cds="CardMedia"]') && m.offsetParent !== null);
+      // L'icône du dossier à côté du nom (claude.ai : [data-artifact-folder-icon])
+      let holder = [...row.querySelectorAll('[data-artifact-folder-icon]')].find((m) => !m.closest('[data-cds="CardMedia"]'));
       if (!holder) {
         // secours : l'élément vide juste avant le nom du dossier
         const name = [...row.querySelectorAll('*')].find((x) => x.children.length === 0 && x.textContent.trim() === fm[1] && x.offsetParent !== null);
@@ -363,7 +359,7 @@
           if (prev && !prev.textContent.trim() && prev.offsetWidth >= 14 && prev.offsetWidth <= 80) holder = prev;
         }
       }
-      if (!holder) return;
+      if (!holder || holder.querySelector('.up-af-ic')) return; // déjà fait (on refait si claude.ai a redessiné la carte)
       const t = document.createElement('span');
       t.className = 'up-af-ic';
       t.setAttribute('aria-hidden', 'true');
