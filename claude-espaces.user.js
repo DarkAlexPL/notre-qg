@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.11
+// @version      3.12
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,9 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.11');
+  document.documentElement.setAttribute('data-claude-espaces', '3.12');
+  // Notre QG indique qui clique (#qui=alex|lena) : retenu pour cet onglet, avant que l'adresse soit nettoyée
+  { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
 
   const KEY = 'unProjet.actif';      // uuid du projet actif, ou 'ALL'
   const SEP = ' / ';                 // séparateur des sous-projets : "Euridis / Cours"
@@ -90,7 +92,7 @@
   };
 
   // Discussions toujours visibles dans la barre latérale, quel que soit le projet choisi
-  const KEEP = ['To-do List', 'Organisation Claude'];
+  const KEEP = ['To-do List', 'Organisation Claude', 'Organisation QG'];
 
   // Projets à ne pas afficher sur l'accueil (ils restent dans Claude)
   const HIDE = ['Comment utiliser Claude'];
@@ -772,7 +774,8 @@
     sessionStorage.removeItem('unProjet.skip');
     const onHomePage = location.pathname === '/' || location.pathname === '/new';
     // Lien direct vers un espace depuis Notre QG : claude.ai/new#espace=Espace%20-%20Alex
-    const m = location.hash.match(/^#espace=(.+)$/);
+    const m = location.hash.match(/[#&]espace=([^&]+)/);
+    if (!m && /[#&]qui=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     if (m) {
       const want = decodeURIComponent(m[1]).split(SEP);
       history.replaceState(null, '', location.pathname + location.search);

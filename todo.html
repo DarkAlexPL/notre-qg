@@ -91,6 +91,7 @@ li.t:hover{background:color-mix(in srgb,var(--hl) 28%,transparent);transform:tra
 .who,.due{transition:transform .2s}li.t:hover .who,li.t:hover .due{transform:rotate(-2deg) scale(1.05)}
 .sheet{animation:drop .45s cubic-bezier(.2,.8,.2,1) both}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}h1 mark{background-size:100% 100%}}
+.ebox{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.erow{display:flex;flex-wrap:wrap;gap:8px}.erow select,.erow input{flex:1 1 140px;min-width:0}.erow .btn{flex:0 0 auto}.ecancel{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 8px}@media(max-width:600px){.erow select,.erow input{flex:1 1 100%}.erow .btn{flex:1 1 auto}}
 </style>
 </head>
 <body>
@@ -141,13 +142,24 @@ function item(t){
   c.setAttribute("aria-label",(t.done?"Décocher ":"Cocher ")+t.t);c.onclick=()=>save(t.id,{done:!t.done,done_at:t.done?null:new Date().toISOString()});
   li.append(c);
   if(editing===t.id){
-    const inp=document.createElement("input");inp.className="edit";inp.value=t.t;inp.maxLength=200;
-    const end=ok=>{if(editing!==t.id)return;editing=null;const v=inp.value.trim();if(ok&&v&&v!==t.t)save(t.id,{t:v});else renderTasks()};
-    inp.onkeydown=e=>{if(e.key==="Enter")end(true);if(e.key==="Escape")end(false)};inp.onblur=()=>end(true);
-    li.append(inp);setTimeout(()=>inp.focus(),0);
+    /* Modifier une tâche : texte, pour qui, catégorie et date */
+    const box=document.createElement("div");box.className="ebox";
+    const inp=document.createElement("input");inp.className="edit";inp.value=t.t;inp.maxLength=200;inp.setAttribute("aria-label","Texte de la tâche");
+    const row=document.createElement("div");row.className="erow";
+    const sw=document.createElement("select");sw.setAttribute("aria-label","Pour qui");sw.innerHTML=Object.entries(WHO).map(([k,l])=>`<option value="${k}">${l}</option>`).join("");sw.value=t.who;
+    const sc=document.createElement("select");sc.setAttribute("aria-label","Catégorie");sc.innerHTML=CATS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");sc.value=CATS.some(([k])=>k===t.cat)?t.cat:"prio";
+    const sd=document.createElement("input");sd.type="date";sd.value=t.due||"";sd.setAttribute("aria-label","Échéance (laisser vide pour aucune date)");
+    const ok=document.createElement("button");ok.type="button";ok.className="btn esave";ok.textContent="Enregistrer";
+    const no=document.createElement("button");no.type="button";no.className="ecancel";no.textContent="Annuler";
+    const end=go=>{if(editing!==t.id)return;editing=null;if(!go)return renderTasks();
+      const p={},v=inp.value.trim()||t.t,d=sd.value||null;if(v!==t.t)p.t=v;if(sw.value!==t.who)p.who=sw.value;if(sc.value!==t.cat)p.cat=sc.value;if(d!==(t.due||null))p.due=d;
+      if(Object.keys(p).length){save(t.id,p);toast("Tâche modifiée ✅")}else renderTasks()};
+    ok.onclick=()=>end(true);no.onclick=()=>end(false);
+    box.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"&&e.target.type!=="date"){e.preventDefault();end(true)}if(e.key==="Escape")end(false)};
+    row.append(sw,sc,sd,ok,no);box.append(inp,row);li.append(box);setTimeout(()=>inp.focus(),0);
   }else{
     const b=document.createElement("div");b.className="body";
-    const s=document.createElement("span");s.className="txt";s.textContent=t.t;s.tabIndex=0;
+    const s=document.createElement("span");s.className="txt";s.textContent=t.t;s.tabIndex=0;s.title="Toucher pour modifier (texte, pour qui, catégorie, date)";
     s.onclick=()=>{editing=t.id;renderTasks()};s.onkeydown=e=>{if(e.key==="Enter"){editing=t.id;renderTasks()}};
     const m=document.createElement("div");m.className="meta";
     const w=document.createElement("span");w.className="who";w.textContent=WHO[t.who];m.append(w);

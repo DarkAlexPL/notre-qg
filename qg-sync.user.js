@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         QG – Sync projets
 // @namespace    zantedev
-// @version      3.3
+// @version      3.4
 // @description  Script commun Alex & Léna : envoie la liste des projets Claude au QG (écran « Mes projets »), demande une fois qui utilise l'appareil et masque l'espace de l'autre, garde « Organisation QG » toujours visible et met une bulle 💬 sur Organisation Claude et Organisation QG.
 // @author       Alex – ZANTE
 // @homepageURL  https://darkalexpl.github.io/notre-qg/
@@ -17,7 +17,7 @@
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @connect      kjmgypsbjwjwohhcwmlt.supabase.co
-// @require      https://darkalexpl.github.io/notre-qg/claude-espaces.user.js?v=3.11
+// @require      https://darkalexpl.github.io/notre-qg/claude-espaces.user.js?v=3.12
 // ==/UserScript==
 
 // Il charge aussi le script « Claude Espaces » (accueil en espaces, symboles, tâches, artéfacts) : rien d'autre à installer.
@@ -147,11 +147,17 @@
     GM_registerMenuCommand('QG : changer de personne', () => { localStorage.removeItem(WHO); ME = null; HIDE_SPACE = ''; askMe(); });
     GM_registerMenuCommand('QG : changer la clé de synchro', () => askKey());
   }
+  // Quand on arrive depuis Notre QG, le profil choisi dans le QG (Alex ou Léna) passe avant celui de l'appareil, pour cet onglet
+  { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
+  const who = () => { let s = null; try { s = sessionStorage.getItem('qgSync.meSession'); } catch (e) {} return s === 'alex' || s === 'lena' ? s : ME; };
   function hideOther() {
-    if (!HIDE_SPACE) return;
+    const w = who();
+    const hide = w === 'lena' ? 'Espace - Alex' : w === 'alex' ? 'Espace - Léna' : '';
     document.querySelectorAll('#up-home button').forEach((b) => {
       const t = (b.textContent || '').trim();
-      if (t.includes(HIDE_SPACE) && t.length > HIDE_SPACE.length + 8 && b.style.display !== 'none') { b.style.display = 'none'; b.dataset.qgHid = '1'; }
+      const other = hide && t.includes(hide) && t.length > hide.length + 8;
+      if (other && b.style.display !== 'none') { b.style.display = 'none'; b.dataset.qgHid = '1'; }
+      else if (!other && b.dataset.qgHid) { b.style.display = ''; delete b.dataset.qgHid; }
     });
   }
 
