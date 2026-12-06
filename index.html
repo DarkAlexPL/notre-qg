@@ -163,7 +163,7 @@ a.chip{transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}a.chip:
 .search{transition:box-shadow .2s,transform .2s}.search:focus-within{transform:scale(1.01);box-shadow:0 10px 30px #1d16381f}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .chip .flag{width:20px;height:14px;object-fit:cover;border-radius:3px;vertical-align:-2px;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
-.ebox{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.erow{display:flex;flex-wrap:wrap;gap:8px}.erow select,.erow input{flex:1 1 140px;min-width:0}.erow .btn{flex:0 0 auto}.ecancel{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 8px}@media(max-width:600px){.erow select,.erow input{flex:1 1 100%}.erow .btn{flex:1 1 auto}}
+.ebox{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.erow{display:flex;flex-wrap:wrap;gap:8px}.erow select,.erow input{flex:1 1 140px;min-width:0}.erow .btn,.erow .ecancel{flex:0 0 auto}.ecancel{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 8px}@media(max-width:600px){.erow select,.erow input{flex:1 1 100%}.erow .btn{flex:1 1 auto}}
 </style>
 </head>
 <body>
@@ -429,7 +429,8 @@ function item(t){
       if(Object.keys(p).length){save(t.id,p);toast("Tâche modifiée ✅")}else renderTasks()};
     ok.onclick=()=>end(true);no.onclick=()=>end(false);
     box.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"&&e.target.type!=="date"){e.preventDefault();end(true)}if(e.key==="Escape")end(false)};
-    row.append(sw,sc,sd,ok,no);box.append(inp,row);li.append(box);setTimeout(()=>inp.focus(),0);
+    const nd=document.createElement("button");nd.type="button";nd.className="ecancel";nd.textContent="Sans date";nd.onclick=()=>{sd.value="";sd.focus()};
+    row.append(sw,sc,sd,nd,ok,no);box.append(inp,row);li.append(box);setTimeout(()=>inp.focus(),0);
   }else{
     const b=document.createElement("div");b.className="body";
     const s=document.createElement("span");s.className="txt";s.textContent=t.t;s.tabIndex=0;s.title="Toucher pour modifier (texte, pour qui, catégorie, date)";
