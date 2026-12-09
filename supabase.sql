@@ -41,17 +41,4 @@ do $$ begin
   begin alter publication supabase_realtime add table public.qg_note; exception when others then null; end;
 end $$;
 
--- Tâches reprises de la to-do Claude (3 décembre 2026)
-insert into public.qg_tasks (t, who, cat, due, created_at)
-select * from (values
-  ('Publier le site internet MDC by Nelly', 'alex', 'prio', null::date, now() - interval '10 min'),
-  ('Publier le site web Zantedev', 'alex', 'prio', date '2026-12-31', now() - interval '9 min'),
-  ('Avoir le code', 'both', 'permis', null, now() - interval '8 min'),
-  ('Récupérer les fichiers perso du PC cassé', 'alex', 'tech', null, now() - interval '7 min'),
-  ('Mettre à jour LinkedIn : ajouter ZANTE et une nouvelle section « À propos »', 'alex', 'rapide', null, now() - interval '6 min'),
-  ('Progresser dans l''application géographique', 'alex', 'projet', null, now() - interval '5 min'),
-  ('Finir GTA 5 à 100 %', 'alex', 'loisir', null, now() - interval '4 min'),
-  ('Trier les cartes Pokémon', 'alex', 'loisir', null, now() - interval '3 min'),
-  ('Faire une prise de sang pour expliquer la prise de poids', 'lena', 'rdv', null, now() - interval '2 min')
-) v(t, who, cat, due, created_at)
-where not exists (select 1 from public.qg_tasks);
+-- (Les tâches de départ ont déjà été importées ; retirées de ce fichier public pour ne pas exposer de données perso.)
