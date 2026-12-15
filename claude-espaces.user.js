@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.12
+// @version      3.13
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,7 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.12');
+  document.documentElement.setAttribute('data-claude-espaces', '3.13');
   // Notre QG indique qui clique (#qui=alex|lena) : retenu pour cet onglet, avant que l'adresse soit nettoyée
   { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
 
@@ -333,7 +333,8 @@
   function decorateArtifacts() {
     if (location.pathname !== '/artifacts') return;
     const atRoot = !/[?&]folder=/.test(location.search);
-    const searching = [...document.querySelectorAll('main input')].some((i) => i.value && i.value.trim());
+    // seule la zone de recherche compte (les boutons radio Grille/Liste ont aussi une valeur)
+    const searching = [...document.querySelectorAll('main input[type="search"], main input[type="text"], main input:not([type])')].some((i) => i.value && i.value.trim());
     document.querySelectorAll('main a[aria-label]').forEach((a) => {
       const label = a.getAttribute('aria-label');
       if (/accéder au dossier$/.test(label)) return; // petit lien « dans X » sous le titre
@@ -366,7 +367,20 @@
           if (prev && !prev.textContent.trim() && prev.offsetWidth >= 14 && prev.offsetWidth <= 80) holder = prev;
         }
       }
-      if (!holder || holder.querySelector('.up-af-ic')) return; // déjà fait (on refait si claude.ai a redessiné la carte)
+      if (!holder) {
+        // nouvelle page « Votre bibliothèque » : pas d'icône à côté du nom → grande tuile au centre de l'aperçu
+        const cover = row.querySelector('.aspect-video');
+        if (!cover || cover.querySelector('.up-af-ic')) return;
+        const c = document.createElement('span');
+        c.className = 'up-af-ic up-af-cover';
+        c.setAttribute('aria-hidden', 'true');
+        if (icon === 'flag-jp') c.innerHTML = JP_SVG.replace('width="22" height="15"', 'width="40" height="27"'); else c.textContent = icon;
+        if (getComputedStyle(cover).position === 'static') cover.style.position = 'relative';
+        [...cover.children].forEach((k) => { k.style.opacity = '.18'; });
+        cover.appendChild(c);
+        return;
+      }
+      if (holder.querySelector('.up-af-ic')) return; // déjà fait (on refait si claude.ai a redessiné la carte)
       const t = document.createElement('span');
       t.className = 'up-af-ic';
       t.setAttribute('aria-hidden', 'true');
@@ -450,6 +464,7 @@
       .up-af.up-af-grid { border-left: 0 !important; border-top: 4px solid var(--up-c) !important; border-radius: 16px; background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--up-c) 16%, transparent)) !important; }
       .up-af.up-af-grid:hover { transform: translateY(-4px) scale(1.015); }
       .up-af-grid .up-af-ic { width: 44px; height: 44px; font-size: 24px; border-radius: 13px; }
+      .up-af-cover { width: 64px !important; height: 64px !important; font-size: 36px !important; border-radius: 18px !important; z-index: 3; }
       .up-af-hide { display: none !important; }
       .up-af-item { transition: transform .2s; border-radius: 12px; }
       .up-af-item:hover { transform: translateX(4px); }
