@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.13
+// @version      3.14
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,7 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.13');
+  document.documentElement.setAttribute('data-claude-espaces', '3.14');
   // Notre QG indique qui clique (#qui=alex|lena) : retenu pour cet onglet, avant que l'adresse soit nettoyée
   { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
 
@@ -96,6 +96,16 @@
 
   // Projets à ne pas afficher sur l'accueil (ils restent dans Claude)
   const HIDE = ['Comment utiliser Claude'];
+
+  // Voyages pas pour tout de suite : projets rangés dans Voyage mais cachés tant qu'on ne part pas.
+  // Une tuile « Je pars en voyage » (dossier Voyage) les affiche ou les recache.
+  const PAYS_CACHES = ['Vietnam', 'Japon', 'Thaïlande'];
+  const PAYS_KEY = 'claude-espaces-pays';
+  const paysVisibles = () => localStorage.getItem(PAYS_KEY) === '1';
+  const estPaysCache = (name) => {
+    const n = name.trim().toLowerCase();
+    return PAYS_CACHES.some((c) => n.startsWith('voyage' + SEP.toLowerCase()) && n.endsWith(SEP.toLowerCase() + c.toLowerCase()));
+  };
 
   // Toujours rangés en dernier
   const LAST = ['autre', 'autres', 'à trier'];
@@ -204,6 +214,7 @@
     projects = list(await api(`/organizations/${orgId}/projects`))
       .filter((p) => !p.archived_at)
       .filter((p) => !HIDE.some((h) => p.name.trim().toLowerCase() === h.toLowerCase()))
+      .filter((p) => paysVisibles() || !estPaysCache(p.name))
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   }
 
@@ -691,6 +702,19 @@
       const art = card('Artéfacts', { icon: '🎨', color: '#ff70a6' }, false, null, 'Les documents, affiches et pages créés pour cet espace.');
       art.onclick = async () => { art.classList.add('up-picked'); await wait(170); closeHome(); location.href = '/artifacts?folder=' + folderId; };
       grid.appendChild(art);
+    }
+
+    // Voyages cachés : interrupteur dans le dossier Voyage
+    if (path.join(SEP) === 'Voyage') {
+      const on = paysVisibles();
+      const t = card(on ? 'Cacher les pays' : 'Je pars en voyage', { icon: on ? '🙈' : '🧳', color: '#00b4d8' }, false, null,
+        on ? 'Recache ' + PAYS_CACHES.join(', ') + '.' : 'Affiche ' + PAYS_CACHES.join(', ') + '.');
+      t.onclick = async () => {
+        localStorage.setItem(PAYS_KEY, on ? '0' : '1');
+        await loadProjects();
+        openHome(path, 1);
+      };
+      grid.appendChild(t);
     }
 
     // Ajouter un sous-projet ici
