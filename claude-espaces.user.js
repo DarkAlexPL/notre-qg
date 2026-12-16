@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.15
+// @version      3.16
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,7 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.15');
+  document.documentElement.setAttribute('data-claude-espaces', '3.16');
   // Notre QG indique qui clique (#qui=alex|lena) : retenu pour cet onglet, avant que l'adresse soit nettoyée
   { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
 
@@ -433,7 +433,19 @@
     updateButton();
     placeButton();
     setInterval(placeButton, 400);
+    setInterval(hidePaysNatifs, 800);
     window.addEventListener('resize', placeButton);
+  }
+
+  // Masque aussi les pays dans la liste native des projets et la barre latérale
+  function hidePaysNatifs() {
+    const show = paysVisibles();
+    document.querySelectorAll('a[href*="/project/"]').forEach((a) => {
+      const t = (a.getAttribute('aria-label') || a.textContent || '').trim();
+      if (!estPaysCache(t.replace(/\s+(Classique|Personnel)$/i, '').split('\n')[0].trim()) && !PAYS_CACHES.some((c) => t.toLowerCase().startsWith('voyage' + SEP.toLowerCase()) && t.toLowerCase().includes(SEP.toLowerCase() + c.toLowerCase()))) return;
+      const box = a.closest('li') || a.parentElement;
+      if (box) box.style.display = show ? '' : 'none';
+    });
   }
 
   // Le bouton se pose au-dessus de la zone de saisie (elle grandit quand on écrit) pour ne jamais la cacher
