@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.16
+// @version      3.17
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,7 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.16');
+  document.documentElement.setAttribute('data-claude-espaces', '3.17');
   // Notre QG indique qui clique (#qui=alex|lena) : retenu pour cet onglet, avant que l'adresse soit nettoyée
   { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
 
@@ -485,6 +485,15 @@
       }
       node.project = p;
     }
+    // Le dossier des voyages à deux reste visible même quand ses pays sont cachés
+    if (!paysVisibles() && !projects.some((p) => /^voyage \/ léna & alex\b/i.test(p.name.trim()))) {
+      let node = root;
+      for (const part of ['Voyage', 'Léna & Alex']) {
+        if (!node.children.has(part)) node.children.set(part, { name: part, path: [...node.path, part], project: null, children: new Map() });
+        node = node.children.get(part);
+      }
+      node.keep = true;
+    }
     return root;
   }
   const countProjects = (n) => (n.project ? 1 : 0) + [...n.children.values()].reduce((s, c) => s + countProjects(c), 0);
@@ -720,9 +729,9 @@
       // Nombre de tuiles visibles dans le dossier (Général / Agent IA compris, sauf s'il est masqué)
       const hidden = (GENERAL[child.path.join(SEP)] || {}).hide;
       const n = child.children.size + (child.project && !hidden ? 1 : 0);
-      const folder = child.children.size > 0;
+      const folder = child.children.size > 0 || !!child.keep;
       const desc = FOLDER_DESC[child.path.join(SEP)] || (child.project && (child.project.description || '').trim()) || '';
-      const c = card(child.name, look(child.path.join(SEP)), hasActive(child), folder ? n + (n > 1 ? ' sous-projets' : ' sous-projet') + ' ›' : null, desc);
+      const c = card(child.name, look(child.path.join(SEP)), hasActive(child), folder ? (child.keep && !n ? 'voyages cachés ›' : n + (n > 1 ? ' sous-projets' : ' sous-projet') + ' ›') : null, desc);
       c.onclick = () => (folder ? openHome(child.path, 1) : select(child.project, c));
       grid.appendChild(c);
     }
@@ -736,7 +745,7 @@
     }
 
     // Voyages cachés : interrupteur dans le dossier Voyage
-    if (path.join(SEP) === 'Voyage') {
+    if (path.join(SEP) === 'Voyage' + SEP + 'Léna & Alex') {
       const on = paysVisibles();
       const t = card(on ? 'Cacher les pays' : 'Je pars en voyage', { icon: on ? '🙈' : '🧳', color: '#00b4d8' }, false, null,
         on ? 'Recache ' + PAYS_CACHES.join(', ') + '.' : 'Affiche ' + PAYS_CACHES.join(', ') + '.');
