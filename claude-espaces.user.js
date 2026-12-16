@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.14
+// @version      3.15
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -15,7 +15,7 @@
   'use strict';
   // Un seul exemplaire à la fois (ce script peut aussi être chargé par « QG – Sync projets »)
   if (document.documentElement.hasAttribute('data-claude-espaces')) return;
-  document.documentElement.setAttribute('data-claude-espaces', '3.14');
+  document.documentElement.setAttribute('data-claude-espaces', '3.15');
   // Notre QG indique qui clique (#qui=alex|lena) : retenu pour cet onglet, avant que l'adresse soit nettoyée
   { const q = location.hash.match(/[#&]qui=(alex|lena)\b/); if (q) { try { sessionStorage.setItem('qgSync.meSession', q[1]); } catch (e) {} } }
 
@@ -431,6 +431,25 @@
     });
     document.body.appendChild(b);
     updateButton();
+    placeButton();
+    setInterval(placeButton, 400);
+    window.addEventListener('resize', placeButton);
+  }
+
+  // Le bouton se pose au-dessus de la zone de saisie (elle grandit quand on écrit) pour ne jamais la cacher
+  function placeButton() {
+    const b = document.getElementById('up-btn');
+    if (!b) return;
+    const ed = document.querySelector('div[contenteditable="true"], textarea');
+    let box = ed;
+    for (let i = 0; box && i < 6; i++) {
+      const r = box.getBoundingClientRect();
+      if (r.width > window.innerWidth * 0.6 && r.height > 60) break;
+      box = box.parentElement;
+    }
+    const r = box && box.getBoundingClientRect();
+    const ok = r && r.height > 40 && r.top > 40 && r.top < window.innerHeight;
+    b.style.bottom = (ok ? Math.round(window.innerHeight - r.top + 8) : 96) + 'px';
   }
 
   function updateButton() {
