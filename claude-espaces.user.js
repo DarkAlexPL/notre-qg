@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.18
+// @version      3.19
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -67,12 +67,13 @@
     'Applications - Léna & Alex / Notre QG': ['⭐', '#5b6ee1'],
     'Applications - Léna & Alex / Budget': ['💰', '#2d6a4f'],
     'Applications - Léna & Alex / Collections': ['🎴', '#e63946'],
+    'Applications - Léna & Alex / Bonne Santé': ['🥗', '#52b788'],
   };
   // Nom personnalisé de la tuile « Général » d'un dossier
   const GENERAL = {
     'Agent IA Vinted - Léna & Alex': { label: 'Agent IA', icon: '🤖', sub: 'dis « Salut » pour lancer l\'agent' },
-    'Applications - Léna & Alex': { label: 'Autres', icon: '🗂️', sub: 'discussions hors catégorie', last: true },
-    'Bonne Santé - Léna & Alex': { hide: true }, // masqué, mais gardé dans Claude (pesée du samedi, journal, recettes)
+    'Applications - Léna & Alex': { hide: true }, // plus de discussions dans le projet principal : tout est dans les sous-projets
+    'Applications - Léna & Alex / Bonne Santé': { hide: true }, // masqué, mais gardé dans Claude (pesée du samedi, journal, recettes)
   };
 
   // Description des dossiers qui ne sont pas des projets Claude
@@ -88,13 +89,14 @@
     'Applications - Léna & Alex / Notre QG': 'Le QG : to-do, courses, ménage, cinéma, appartement.',
     'Applications - Léna & Alex / Budget': 'Budget d\'Alex : mois, dettes, épargne.',
     'Applications - Léna & Alex / Collections': 'Collection Pokémon et autres collections.',
+    'Applications - Léna & Alex / Bonne Santé': 'Alimentation et salle d\'Alex et Léna.',
   };
 
   // Dossiers d'artéfacts rattachés à un espace (tuile 🎨 dans le dossier + filtre de la barre latérale)
   const ARTIFACT_FOLDERS = {
     'Espace - Alex': '60918fcd-727d-4b9c-86dc-5ae9bda6fdf4',
     'Espace - Léna': '46d45b96-2178-4444-bf71-d2ce3187ab80',
-    'Bonne Santé - Léna & Alex': '0a83bd9f-d6f9-4a0a-b6d2-8ad5e55086cb',
+    'Applications - Léna & Alex / Bonne Santé': '0a83bd9f-d6f9-4a0a-b6d2-8ad5e55086cb',
     'Voyage': '284ef0d8-a646-411b-b435-aed9c7a51954',
   };
 
@@ -115,7 +117,7 @@
   };
 
   // Ordre voulu des sous-projets d'un dossier (les autres suivent par ordre alphabétique)
-  const ORDER = { 'Applications - Léna & Alex': ['Notre QG', 'Budget', 'Collections'] };
+  const ORDER = { 'Applications - Léna & Alex': ['Notre QG', 'Budget', 'Collections', 'Bonne Santé'] };
   const orderIdx = (parent, name) => { const i = (ORDER[parent] || []).indexOf(name); return i === -1 ? 99 : i; };
 
   // Toujours rangés en dernier
