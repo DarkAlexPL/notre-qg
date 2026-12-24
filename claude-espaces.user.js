@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.21
+// @version      3.22
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -367,9 +367,15 @@
     'Pro': ['💻', '#2a9d8f'],
     'Autre': ['🗂️', '#8d99ae'],
     'Inetum': ['🏢', '#0077b6'],
-    'Londres': ['🎡', '#c1121f'],
-    'Thaïlande': ['🏝️', '#2ec4b6'],
+    'Londres': ['flag-gb', '#c1121f'],
+    'Thaïlande': ['flag-th', '#2d3a8c'],
   };
+  // Drapeaux en image (Windows n'affiche pas les emojis de drapeaux : il montre « GB », « TH »)
+  const FLAG_SVG = {
+    'flag-gb': '<svg viewBox="0 0 60 40" width="22" height="15" style="border-radius:2px;box-shadow:0 1px 2px #0006"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg>',
+    'flag-th': '<svg viewBox="0 0 30 20" width="22" height="15" style="border-radius:2px;box-shadow:0 1px 2px #0006"><rect width="30" height="20" fill="#a51931"/><rect y="3.3" width="30" height="13.4" fill="#f4f5f8"/><rect y="6.7" width="30" height="6.6" fill="#2d2a4a"/></svg>',
+  };
+  const flagSvg = (icon, w, h) => (FLAG_SVG[icon] || '').replace('width="22" height="15"', 'width="' + w + '" height="' + h + '"');
   const JP_SVG = '<svg viewBox="0 0 30 20" width="22" height="15" style="border-radius:2px;box-shadow:0 1px 2px #0006"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>';
   function decorateArtifacts() {
     if (location.pathname !== '/artifacts') return;
@@ -415,7 +421,7 @@
         const c = document.createElement('span');
         c.className = 'up-af-ic up-af-cover';
         c.setAttribute('aria-hidden', 'true');
-        if (icon === 'flag-jp') c.innerHTML = JP_SVG.replace('width="22" height="15"', 'width="40" height="27"'); else c.textContent = icon;
+        if (icon === 'flag-jp') c.innerHTML = JP_SVG.replace('width="22" height="15"', 'width="40" height="27"'); else if (FLAG_SVG[icon]) c.innerHTML = flagSvg(icon, 40, 27); else c.textContent = icon;
         if (getComputedStyle(cover).position === 'static') cover.style.position = 'relative';
         [...cover.children].forEach((k) => { k.style.opacity = '.18'; });
         cover.appendChild(c);
@@ -425,7 +431,7 @@
       const t = document.createElement('span');
       t.className = 'up-af-ic';
       t.setAttribute('aria-hidden', 'true');
-      if (icon === 'flag-jp') t.innerHTML = JP_SVG; else t.textContent = icon;
+      if (icon === 'flag-jp') t.innerHTML = JP_SVG; else if (FLAG_SVG[icon]) t.innerHTML = flagSvg(icon, 22, 15); else t.textContent = icon;
       const hs = Math.max(holder.offsetWidth, holder.offsetHeight);
       if (hs) { t.style.width = t.style.height = Math.max(hs, 28) + 'px'; t.style.fontSize = Math.round(Math.max(hs, 28) * 0.58) + 'px'; t.style.borderRadius = '28%'; }
       if (/^(svg|img)$/i.test(holder.tagName)) {
