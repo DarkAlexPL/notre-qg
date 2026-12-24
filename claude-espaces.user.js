@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.20
+// @version      3.21
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -366,6 +366,9 @@
     'Cours': ['🎓', '#9b5de5'],
     'Pro': ['💻', '#2a9d8f'],
     'Autre': ['🗂️', '#8d99ae'],
+    'Inetum': ['🏢', '#0077b6'],
+    'Londres': ['🎡', '#c1121f'],
+    'Thaïlande': ['🏝️', '#2ec4b6'],
   };
   const JP_SVG = '<svg viewBox="0 0 30 20" width="22" height="15" style="border-radius:2px;box-shadow:0 1px 2px #0006"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>';
   function decorateArtifacts() {
