@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.17
+// @version      3.18
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -64,10 +64,14 @@
     'Espace - Léna / Autre': ['🗂️', '#8d99ae'],
     'Espace - Alex / Projets / Pro / Clients': ['🤝', '#2a9d8f'],
     'Espace - Alex / Projets / Perso': ['😊', '#e76f51'],
+    'Applications - Léna & Alex / Notre QG': ['⭐', '#5b6ee1'],
+    'Applications - Léna & Alex / Budget': ['💰', '#2d6a4f'],
+    'Applications - Léna & Alex / Collections': ['🎴', '#e63946'],
   };
   // Nom personnalisé de la tuile « Général » d'un dossier
   const GENERAL = {
     'Agent IA Vinted - Léna & Alex': { label: 'Agent IA', icon: '🤖', sub: 'dis « Salut » pour lancer l\'agent' },
+    'Applications - Léna & Alex': { label: 'Autres', icon: '🗂️', sub: 'discussions hors catégorie', last: true },
     'Bonne Santé - Léna & Alex': { hide: true }, // masqué, mais gardé dans Claude (pesée du samedi, journal, recettes)
   };
 
@@ -81,6 +85,9 @@
     'Espace - Alex / CV + LinkedIn': 'CV et profil LinkedIn d\'Alex.',
     'Espace - Alex / Projets': 'Projets pro (ZANTE et clients) et projets perso d\'Alex.',
     'Espace - Alex / Projets / Pro': 'Micro-entreprise ZANTE et clients.',
+    'Applications - Léna & Alex / Notre QG': 'Le QG : to-do, courses, ménage, cinéma, appartement.',
+    'Applications - Léna & Alex / Budget': 'Budget d\'Alex : mois, dettes, épargne.',
+    'Applications - Léna & Alex / Collections': 'Collection Pokémon et autres collections.',
   };
 
   // Dossiers d'artéfacts rattachés à un espace (tuile 🎨 dans le dossier + filtre de la barre latérale)
@@ -106,6 +113,10 @@
     const n = name.trim().toLowerCase();
     return PAYS_CACHES.some((c) => n.startsWith('voyage' + SEP.toLowerCase()) && n.endsWith(SEP.toLowerCase() + c.toLowerCase()));
   };
+
+  // Ordre voulu des sous-projets d'un dossier (les autres suivent par ordre alphabétique)
+  const ORDER = { 'Applications - Léna & Alex': ['Notre QG', 'Budget', 'Collections'] };
+  const orderIdx = (parent, name) => { const i = (ORDER[parent] || []).indexOf(name); return i === -1 ? 99 : i; };
 
   // Toujours rangés en dernier
   const LAST = ['autre', 'autres', 'à trier'];
@@ -716,15 +727,16 @@
 
     // Le projet "parent" lui-même (ses discussions à lui)
     const g = GENERAL[path.join(SEP)] || {};
+    let lastCard = null;
     if (path.length && node.project && !g.hide) {
       const st = look(path.join(SEP));
       const c = card(g.label || 'Général', { ...st, icon: g.icon || '📌' }, node.project.uuid === active, g.sub || 'anciennes discussions');
       c.onclick = () => select(node.project, c);
-      grid.appendChild(c);
+      if (g.last) lastCard = c; else grid.appendChild(c);
     }
 
     // Les sous-niveaux (Autre / À trier à la fin)
-    const kids = [...node.children.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'fr'));
+    const kids = [...node.children.values()].sort((a, b) => rank(a.name) - rank(b.name) || orderIdx(path.join(SEP), a.name) - orderIdx(path.join(SEP), b.name) || a.name.localeCompare(b.name, 'fr'));
     for (const child of kids) {
       // Nombre de tuiles visibles dans le dossier (Général / Agent IA compris, sauf s'il est masqué)
       const hidden = (GENERAL[child.path.join(SEP)] || {}).hide;
@@ -735,6 +747,8 @@
       c.onclick = () => (folder ? openHome(child.path, 1) : select(child.project, c));
       grid.appendChild(c);
     }
+
+    if (lastCard) grid.appendChild(lastCard);
 
     // Dossier d'artéfacts de cet espace
     const folderId = ARTIFACT_FOLDERS[path.join(SEP)];
