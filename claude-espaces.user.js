@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.19
+// @version      3.20
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -252,6 +252,20 @@
     return m && m[1];
   };
   const filtering = () => active && active !== 'ALL';
+  // Ligne complète d'une discussion : <li> dans la barre latérale, sinon la ligne de la bibliothèque
+  // (titre + miniatures d'artéfacts), pour ne pas laisser de cases vides quand on masque.
+  const ROW_STOP = 'main, body, table, ul, ol, nav, section, [role="table"], [role="list"], [role="rowgroup"]';
+  const rowOf = (a) => {
+    const li = a.closest('li');
+    if (li) return li;
+    let el = a;
+    for (let i = 0; i < 5; i++) {
+      const p = el.parentElement;
+      if (!p || p.matches(ROW_STOP) || p.querySelectorAll('a[href*="/chat/"]').length > 1 || p.querySelector('input, [role="tab"], h1, h2, nav')) break;
+      el = p;
+    }
+    return el;
+  };
 
   function apply() {
     const on = filtering();
@@ -262,7 +276,7 @@
       const title = (a.textContent || '').trim();
       const keep = KEEP.some((k) => title.startsWith(k));
       const hide = on && !keep && !allowed.has(id);
-      (a.closest('li') || a).style.display = hide ? 'none' : '';
+      rowOf(a).style.display = hide ? 'none' : '';
       if (hide && !unknown.has(id)) { unknown.add(id); maybeRefresh(); }
     });
     const activeName = ((projects.find((x) => x.uuid === active) || {}).name || '');
