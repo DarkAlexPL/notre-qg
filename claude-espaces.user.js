@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.22
+// @version      3.23
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -108,7 +108,7 @@
 
   // Voyages pas pour tout de suite : projets rangés dans Voyage mais cachés tant qu'on ne part pas.
   // Une tuile « Je pars en voyage » (dossier Voyage) les affiche ou les recache.
-  const PAYS_CACHES = ['Vietnam', 'Japon', 'Thaïlande'];
+  const PAYS_CACHES = ['Japon', 'Thaïlande'];
   const PAYS_KEY = 'claude-espaces-pays';
   const paysVisibles = () => localStorage.getItem(PAYS_KEY) === '1';
   const estPaysCache = (name) => {
