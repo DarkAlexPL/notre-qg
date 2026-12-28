@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.41
+// @version      3.42
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -807,6 +807,13 @@
       grid.appendChild(art);
     }
 
+    // Tuile Archives (accueil) : toutes les discussions archivées, avec « Remettre » à leur place d'origine
+    if (!path.length) {
+      const ar = card('Archives', { icon: '🗄️', color: '#8d99ae' }, false, null, 'Toutes les anciennes discussions, avec « Remettre » à leur place d\'origine.');
+      ar.onclick = async () => { ar.classList.add('up-picked'); await wait(170); openArchives(); };
+      grid.appendChild(ar);
+    }
+
     // Voyages cachés : interrupteur dans le dossier Voyage
     if (path.join(SEP) === 'Voyage' + SEP + 'Léna & Alex') {
       const on = paysVisibles();
@@ -1254,6 +1261,72 @@
       toast('Renommées : ' + ok + (ko ? '   Échecs : ' + ko + ' (' + erreur + ')' : ''), 15000);
     });
   }
+  // ---------- Archives : liste de toutes les discussions archivées + « Remettre » ----------
+  async function openArchives() {
+    addStyle();
+    const o = document.getElementById('up-home');
+    if (!o) return;
+    const old = o.querySelector('.up-view'); if (old) old.remove();
+    const view = el('div'); view.className = 'up-view';
+    const small = { ...cardStyle, width: 'auto', margin: 0, padding: '8px 12px' };
+    const head = el('div', { display: 'flex', alignItems: 'center', gap: '10px', maxWidth: '1100px', margin: '0 auto 14px' });
+    const back = el('button', small, '←'); back.className = 'up-small'; back.onclick = () => openHome([], -1);
+    const ttl = el('div', { flex: 1, font: '700 22px system-ui' }, '🗄️ Archives');
+    const cl = el('button', small, '✕'); cl.className = 'up-small'; cl.onclick = () => { newMode = false; closeHome(); };
+    head.append(back, ttl, cl);
+    const box = el('div', { maxWidth: '1100px', margin: '0 auto' });
+    const info = el('div', { opacity: 0.7, margin: '8px 0' }, 'Chargement…');
+    box.appendChild(info);
+    view.append(head, box);
+    o.appendChild(view);
+    o.scrollTop = 0;
+    try {
+      await loadOrg();
+      const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
+      const byName = new Map(allP.map((p) => [p.name.trim(), p]));
+      const archs = new Map(allP.filter((p) => /\/\s*Archives$/i.test(p.name.trim())).map((p) => [p.uuid, p]));
+      const chats = (await toutesDiscussions()).filter((c) => archs.has(projUuid(c)))
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      if (!chats.length) { info.textContent = 'Aucune discussion archivée pour le moment.'; return; }
+      info.textContent = chats.length + ' discussion' + (chats.length > 1 ? 's' : '') + ' archivée' + (chats.length > 1 ? 's' : '') + '.';
+      const q = el('input', { width: '100%', boxSizing: 'border-box', padding: '10px 12px', margin: '6px 0 14px', borderRadius: '10px', border: '1px solid #444', background: '#1b1b19', color: '#fff', font: '15px system-ui' });
+      q.placeholder = 'Rechercher une discussion…';
+      box.appendChild(q);
+      const groups = new Map();
+      for (const c of chats) {
+        const nom = archs.get(projUuid(c)).name.trim().replace(/\s*\/\s*Archives$/i, '');
+        if (!groups.has(nom)) groups.set(nom, []);
+        groups.get(nom).push(c);
+      }
+      const rows = [];
+      for (const [nom, arr] of groups) {
+        const gh = el('div', { margin: '18px 0 6px', font: '700 15px system-ui', color: look(nom).color }, nom + ' (' + arr.length + ')');
+        box.appendChild(gh);
+        for (const c of arr) {
+          const row = el('div', { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', margin: '0 0 6px', borderRadius: '10px', background: '#232323', border: '1px solid #3a3a3a' });
+          const t = el('a', { flex: 1, color: '#fff', textDecoration: 'none', font: '14px system-ui', overflow: 'hidden' }, c.name || '(sans titre)');
+          t.href = '/chat/' + c.uuid;
+          const d = el('span', { opacity: 0.5, font: '12px system-ui', whiteSpace: 'nowrap' }, String(c.updated_at || '').slice(0, 10));
+          const b = el('button', { padding: '7px 11px', borderRadius: '9px', border: 0, background: '#2786b8', color: '#fff', font: '13px system-ui', whiteSpace: 'nowrap' }, '↩ Remettre');
+          b.onclick = async () => {
+            const parent = byName.get(nom);
+            if (!parent) { toast('Projet d\'origine introuvable : « ' + nom + ' »', 6000); return; }
+            b.disabled = true; b.textContent = '…';
+            try {
+              await aj('PUT', `/organizations/${orgId}/chat_conversations/${c.uuid}`, { project_uuid: parent.uuid });
+              row.remove();
+              toast('Remise dans « ' + nom + ' »', 3500);
+            } catch (e) { b.disabled = false; b.textContent = '↩ Remettre'; toast('Échec : ' + e.message, 8000); }
+          };
+          row.append(t, d, b);
+          box.appendChild(row);
+          rows.push([row, (c.name || '').toLowerCase()]);
+        }
+      }
+      q.oninput = () => { const v = q.value.trim().toLowerCase(); rows.forEach(([r, n]) => { r.style.display = !v || n.includes(v) ? 'flex' : 'none'; }); };
+    } catch (e) { info.textContent = 'Erreur : ' + e.message; }
+  }
+
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Archives : ranger les vieilles discussions', () => archiverVieilles().catch((e) => toast('Archives : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : copier la liste (pour renommer)', () => listePourRenommer().catch((e) => toast('Liste : ' + e.message, 10000)));
