@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.31
+// @version      3.32
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -36,13 +36,13 @@
     ['CV',              '💼', '#4895ef'],
     ['LinkedIn',        '🔗', '#0a66c2'],
     ['Espace - Léna',   '👸', '#8b5cf6'],
-    ['Euridis',         '🎓', '#9b5de5'],
+    ['Euridis',         '🎓', '#3f51b5'],
     ['Grand Oral',      '🎤', '#0082c3'],
     ['TNI',             '🧠', '#7b2cbf'],
     ['Alternance',      '🏢', '#3a86ff'],
     ['Inetum',          '💻', '#3a86ff'],
-    ['Vie pratique',    '🏠', '#f4a261'],
-    ['Quotidien',       '🏠', '#f4a261'],
+    ['Vie pratique',    '🏠', '#c08552'],
+    ['Quotidien',       '🏠', '#c08552'],
     ['Tech & outils',   '🛠️', '#4cc9f0'],
     ['Projets',         '🚀', '#d97757'],
     ['Voyage',          '✈️', '#00b4d8'],
@@ -52,8 +52,8 @@
   // Symbole d'un dossier ou projet précis (chemin exact)
   const EXACT = {
     'Voyage / Léna & Alex': ['❤️', '#e63946'],
-    'Voyage / Alex': ['🗺️', '#bc002d'],
-    'Voyage / Léna': ['🧭', '#f28482'],
+    'Voyage / Alex': ['🗺️', '#0096c7'],
+    'Voyage / Léna': ['🧭', '#c77dff'],
     'Espace - Alex / Projets': ['🚀', '#d97757'],
     'Espace - Alex / Projets / Pro': ['💻', '#264653'],
     'Espace - Alex / Projets / Pro / ZANTE': ['🌐', '#1a3fd8'],
@@ -62,11 +62,11 @@
     'Espace - Alex / Alternance': ['📈', '#3a86ff'],
     'Espace - Léna / Inetum': ['🏢', '#3a86ff'],
     'Espace - Léna / Autre': ['🗂️', '#8d99ae'],
-    'Espace - Alex / Projets / Pro / Clients': ['🤝', '#2a9d8f'],
+    'Espace - Alex / Projets / Pro / Clients': ['🤝', '#e9a23b'],
     'Espace - Alex / Projets / Perso': ['😊', '#e76f51'],
     'Applications - Léna & Alex / Notre QG': ['⭐', '#5b6ee1'],
     'Applications - Léna & Alex / Budget': ['💰', '#2d6a4f'],
-    'Applications - Léna & Alex / Collections': ['🎴', '#e63946'],
+    'Applications - Léna & Alex / Collections': ['🎴', '#f2b705'],
     'Applications - Léna & Alex / Bonne Santé': ['🥗', '#52b788'],
   };
   // Nom personnalisé de la tuile « Général » d'un dossier
@@ -184,6 +184,11 @@
     }
     return null;
   }
+  // Couleur d'un pays ou d'une ville = couleur dominante de son drapeau
+  const FLAG_COL = { jp: '#bc002d', gb: '#c8102e', th: '#2e3192', vn: '#da251d', it: '#009246', fr: '#0055a4', es: '#f1bf00',
+    us: '#3c3b6e', de: '#dd0000', pt: '#006600', be: '#fdda24', ch: '#d52b1e', nl: '#ae1c28', ie: '#169b62', gr: '#0d5eaf',
+    ma: '#c1272d', tr: '#e30a17', ca: '#d80621', kr: '#003478', cn: '#de2910', id: '#e70011', mx: '#006847', br: '#009c3b',
+    ae: '#00732f', au: '#00247d', cm: '#007a5e', sn: '#00853f' };
   const emojiFlag = (code) => code.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
 
   // Le symbole vient d'abord du dernier niveau ("Santé"), sinon du chemin complet
@@ -197,10 +202,7 @@
     const racine = path.split(SEP)[0];
     const f = FAMILLES[racine];
     if (!f) return null;
-    if (path === racine) return f[0];
-    let h = 0;
-    for (const ch of path) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return f[1][h % f[1].length];
+    return path === racine ? f[0] : null;   // sous-projets : couleur liée au thème du projet
   }
   function look(path) {
     const r = look0(path);
@@ -212,7 +214,7 @@
     const parts = path.split(SEP);
     const last = parts[parts.length - 1];
     const fl = flagOf(last);
-    if (fl) return { icon: 'flag:' + fl, color: '#00b4d8' };
+    if (fl) return { icon: 'flag:' + fl, color: FLAG_COL[fl] || '#00b4d8' };
     const st = find(last) || find(path);
     if (st) return st;
     let h = 0;
@@ -929,12 +931,13 @@
   // ---------- Décor : couleur par espace, pastilles, accueil vivant, détails de lecture ----------
   // Désactivable : menu Tampermonkey « Décor Claude », ou localStorage up.deco = '0'.
   const DECO_ON = localStorage.getItem('up.deco') !== '0';
+  const SB_ON = localStorage.getItem('up.sb') !== '0';
   const ACCENTS = {
     'Espace - Alex': ['#2786b8', '#4fb3d9'],
     'Espace - Léna': ['#8b5cf6', '#c084fc'],
     'Voyage': ['#00b4d8', '#48cae4'],
     'Agent IA Vinted - Léna & Alex': ['#2a9d8f', '#52b788'],
-    'Applications - Léna & Alex': ['#ec5fa6', '#f28482'],
+    'Applications - Léna & Alex': ['#5b6ee1', '#8b5cf6'],
   };
   // Thèmes au choix (pastilles en bas de l'accueil). « Auto » = couleur de l'espace actif.
   const THEMES = {
@@ -965,6 +968,8 @@
     st.textContent = `
       html[data-up-ac] body::before { content:''; position:fixed; top:0; left:0; right:0; height:3px; z-index:99999; pointer-events:none;
         background:linear-gradient(90deg,var(--up-ac),var(--up-ac2)); }
+      nav[data-up-sb]::before { content:''; position:absolute; inset:0; z-index:40; pointer-events:none;
+        background:var(--up-sb); opacity:.2; transition:background .25s ease; }
       html[data-up-tint] body::after { content:''; position:fixed; inset:0; z-index:99998; pointer-events:none;
         background:var(--up-ac); opacity:.07; mix-blend-mode:color; }
       #up-themes { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0 28px; position:relative; z-index:1; }
@@ -1017,6 +1022,15 @@
     if (ac) { h.dataset.upAc = '1'; h.style.setProperty('--up-ac', ac[0]); h.style.setProperty('--up-ac2', ac[1]); }
     else { delete h.dataset.upAc; }
     if (tk !== 'auto') h.dataset.upTint = '1'; else delete h.dataset.upTint;
+    // Fond de la barre latérale : couleur du projet actif (ou du thème choisi)
+    const sbc = SB_ON ? (tk !== 'auto' ? THEMES[tk].ac[0] : (ap ? look(ap.name).color : '')) : '';
+    const sb = [...document.querySelectorAll('nav')].find((n) => n.querySelector('a[href="/projects"], a[href="/recents"], a[href*="/chat/"]'));
+    document.querySelectorAll('nav[data-up-sb]').forEach((n) => { if (n !== sb || !sbc) { delete n.dataset.upSb; n.style.removeProperty('--up-sb'); } });
+    if (sb && sbc) {
+      sb.dataset.upSb = '1';
+      sb.style.setProperty('--up-sb', sbc);
+      if (getComputedStyle(sb).position === 'static') sb.style.position = 'relative';
+    }
     // Pastilles : symbole et liseré du projet sur chaque discussion et projet des listes de claude.ai
     const byId = new Map(projects.map((p) => [p.uuid, p]));
     const tag = (a, p) => {
@@ -1082,6 +1096,7 @@
     }
   }
   if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Fond de barre latérale : ' + (SB_ON ? 'désactiver' : 'activer'), () => { localStorage.setItem('up.sb', SB_ON ? '0' : '1'); location.reload(); });
     GM_registerMenuCommand('Décor Claude : ' + (DECO_ON ? 'désactiver' : 'activer'), () => { localStorage.setItem('up.deco', DECO_ON ? '0' : '1'); location.reload(); });
   }
 
