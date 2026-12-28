@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.35
+// @version      3.36
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -931,6 +931,22 @@
   // ---------- Décor : couleur par espace, pastilles, accueil vivant, détails de lecture ----------
   // Désactivable : menu Tampermonkey « Décor Claude », ou localStorage up.deco = '0'.
   const DECO_ON = localStorage.getItem('up.deco') !== '0';
+
+  // Motifs « aesthetic » dessinés en SVG, dans la couleur du projet
+  const PATS = [
+    (c) => ['<path fill="C" d="M20 6c1 9 5 13 14 14-9 1-13 5-14 14-1-9-5-13-14-14 9-1 13-5 14-14z"/><path fill="C" d="M58 46c.7 6 3.4 8.7 9.4 9.4-6 .7-8.7 3.4-9.4 9.4-.7-6-3.4-8.7-9.4-9.4 6-.7 8.7-3.4 9.4-9.4z"/><circle cx="62" cy="16" r="2" fill="C"/><circle cx="12" cy="60" r="2" fill="C"/>', 80, 80],
+    (c) => ['<path d="M0 10q6-8 12 0t12 0 12 0 12 0" fill="none" stroke="C" stroke-width="2" stroke-linecap="round"/>', 48, 20],
+    (c) => ['<g fill="C"><ellipse cx="36" cy="26" rx="4.5" ry="9"/><ellipse cx="36" cy="26" rx="4.5" ry="9" transform="rotate(60 36 36)"/><ellipse cx="36" cy="26" rx="4.5" ry="9" transform="rotate(120 36 36)"/><ellipse cx="36" cy="26" rx="4.5" ry="9" transform="rotate(180 36 36)"/><ellipse cx="36" cy="26" rx="4.5" ry="9" transform="rotate(240 36 36)"/><ellipse cx="36" cy="26" rx="4.5" ry="9" transform="rotate(300 36 36)"/></g><circle cx="36" cy="36" r="4" fill="none" stroke="C" stroke-width="2"/>', 72, 72],
+    (c) => ['<g fill="none" stroke="C" stroke-width="2"><path d="M0 20a20 20 0 0 1 40 0"/><path d="M6 20a14 14 0 0 1 28 0"/><path d="M12 20a8 8 0 0 1 16 0"/></g>', 40, 20],
+    (c) => ['<path fill="C" d="M30 20c18-12 40-6 44 12s-10 34-30 34S10 40 30 20z"/><path fill="C" d="M96 84c16-6 32 4 30 22s-20 26-34 18-12-34 4-40z"/>', 140, 140],
+    (c) => ['<path fill="C" d="M30 12a16 16 0 1 0 14 24 13 13 0 1 1-14-24z"/><path fill="C" d="M68 52c.7 6 3.4 8.7 9.4 9.4-6 .7-8.7 3.4-9.4 9.4-.7-6-3.4-8.7-9.4-9.4 6-.7 8.7-3.4 9.4-9.4z"/><circle cx="70" cy="18" r="2" fill="C"/><circle cx="18" cy="70" r="1.6" fill="C"/>', 90, 90],
+    (c) => ['<g fill="none" stroke="C" stroke-width="2.5" stroke-linecap="round"><path d="M10 20q6-8 12 0t12 0 12 0"/><circle cx="76" cy="24" r="4.5"/><path d="M20 76h12M26 70v12"/><path d="M62 52l7 12H55z"/></g><circle cx="78" cy="78" r="2.5" fill="C"/>', 100, 100],
+  ];
+  const patUrl = (i, color) => {
+    const [body, w, h] = PATS[i](color);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' + body.replace(/"C"/g, '"' + color + '"') + '</svg>';
+    return { img: 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")', size: w + 'px ' + h + 'px' };
+  };
   const SB_ON = localStorage.getItem('up.sb') !== '0';
   const ACCENTS = {
     'Espace - Alex': ['#2786b8', '#4fb3d9'],
@@ -971,20 +987,13 @@
       nav[data-up-sb] { box-shadow:inset -3px 0 0 var(--up-sb); }
       nav[data-up-sb]::before { content:''; position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.3;
         background:linear-gradient(180deg, var(--up-sb) 0%, color-mix(in srgb,var(--up-sb) 45%,#000) 100%); }
-      html[data-up-pat="0"] { --up-pi:radial-gradient(circle, var(--up-sb) 2px, transparent 2.8px); --up-ps:22px 22px; }
-      html[data-up-pat="1"] { --up-pi:repeating-linear-gradient(45deg, var(--up-sb) 0 2px, transparent 2px 14px); --up-ps:auto; }
-      html[data-up-pat="2"] { --up-pi:linear-gradient(var(--up-sb) 1px, transparent 1px), linear-gradient(90deg, var(--up-sb) 1px, transparent 1px); --up-ps:26px 26px, 26px 26px; }
-      html[data-up-pat="3"] { --up-pi:radial-gradient(circle at 50% 100%, transparent 8px, var(--up-sb) 9px 10.5px, transparent 11.5px); --up-ps:26px 13px; }
-      html[data-up-pat="4"] { --up-pi:conic-gradient(var(--up-sb) 25%, transparent 0 50%, var(--up-sb) 0 75%, transparent 0); --up-ps:30px 30px; }
-      html[data-up-pat="5"] { --up-pi:linear-gradient(var(--up-sb) 2px, transparent 2px), linear-gradient(90deg, var(--up-sb) 2px, transparent 2px); --up-ps:4px 14px, 14px 4px; }
-      html[data-up-pat="6"] { --up-pi:linear-gradient(45deg, transparent 46%, var(--up-sb) 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, var(--up-sb) 46% 54%, transparent 54%); --up-ps:24px 24px, 24px 24px; }
-      nav[data-up-sb]::after { content:''; position:absolute; inset:0; z-index:41; pointer-events:none; opacity:.17;
+      nav[data-up-sb]::after { content:''; position:absolute; inset:0; z-index:41; pointer-events:none; opacity:.24;
         background-image:var(--up-pi); background-size:var(--up-ps);
         -webkit-mask-image:linear-gradient(180deg, transparent 5%, #000 85%); mask-image:linear-gradient(180deg, transparent 5%, #000 85%); }
       html[data-up-bg] body::after { content:''; position:fixed; inset:0; z-index:30; pointer-events:none;
         background:radial-gradient(ellipse 90% 50% at 50% 0%, color-mix(in srgb,var(--up-sb) 24%,transparent), transparent 72%),
                    color-mix(in srgb,var(--up-sb) 6%,transparent); }
-      html[data-up-bg]::after { content:''; position:fixed; inset:0; z-index:31; pointer-events:none; opacity:.06;
+      html[data-up-bg]::after { content:''; position:fixed; inset:0; z-index:31; pointer-events:none; opacity:.08;
         background-image:var(--up-pi); background-size:var(--up-ps);
         -webkit-mask-image:linear-gradient(180deg, transparent, #000 90%); mask-image:linear-gradient(180deg, transparent, #000 90%); }
       #up-themes { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0 28px; position:relative; z-index:1; }
@@ -1046,8 +1055,10 @@
       h.style.setProperty('--up-sb', sbc);
       let ph = 0;
       for (const ch of ap ? ap.name : '') ph = (ph * 31 + ch.charCodeAt(0)) >>> 0;
-      h.dataset.upPat = String(ph % 7);
-    } else { delete h.dataset.upBg; delete h.dataset.upPat; }
+      const pt = patUrl(ph % PATS.length, sbc);
+      h.style.setProperty('--up-pi', pt.img);
+      h.style.setProperty('--up-ps', pt.size);
+    } else { delete h.dataset.upBg; h.style.removeProperty('--up-pi'); }
     if (sb && sbc) {
       sb.dataset.upSb = '1';
       sb.style.setProperty('--up-sb', sbc);
