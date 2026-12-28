@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.38
+// @version      3.39
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -993,9 +993,6 @@
       html[data-up-bg] body::after { content:''; position:fixed; inset:0; z-index:30; pointer-events:none;
         background:radial-gradient(ellipse 90% 50% at 50% 0%, color-mix(in srgb,var(--up-sb) 30%,transparent), transparent 72%),
                    color-mix(in srgb,var(--up-sb) 9%,transparent); }
-      html[data-up-bg]::after { content:''; position:fixed; inset:0; z-index:31; pointer-events:none; opacity:.035;
-        background-image:var(--up-pi); background-size:var(--up-ps);
-        -webkit-mask-image:linear-gradient(90deg, transparent 55%, #000); mask-image:linear-gradient(90deg, transparent 55%, #000); }
       #up-themes { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0 28px; position:relative; z-index:1; }
       #up-themes button { all:unset; cursor:pointer; width:42px; height:42px; border-radius:50%; display:grid; place-items:center;
         font-size:20px; background:#ffffff14; border:2px solid transparent; }
