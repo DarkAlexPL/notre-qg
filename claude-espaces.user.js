@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.44
+// @version      3.45
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -1173,7 +1173,7 @@
     return l;
   }
   const projUuid = (c) => c.project_uuid || (c.project && c.project.uuid) || '';
-  async function archiverVieilles() {
+  async function archiverVieilles(auto) {
     await loadOrg();
     const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
     const byId = new Map(allP.map((p) => [p.uuid, p]));
@@ -1191,7 +1191,7 @@
       todo.get(pu).push(c);
     }
     const n = [...todo.values()].reduce((a, b) => a + b.length, 0);
-    if (!n) { toast('Archives : rien à archiver (' + chats.length + ' discussions lues, aucune plus vieille que ' + days + ' jours).', 8000); return; }
+    if (!n) { if (auto) return; toast('Archives : rien à archiver (' + chats.length + ' discussions lues, aucune plus vieille que ' + days + ' jours).', 8000); return; }
     const lignes = [...todo].slice(0, 14).map(([pu, a]) => '• ' + byId.get(pu).name.trim() + ' / Archives : ' + a.length);
     toast('Archivage en cours…', 60000);
     const res = []; let ok = 0, ko = 0, erreur = '';
@@ -1329,5 +1329,22 @@
     GM_registerMenuCommand('Discussions : coller les nouveaux noms', appliquerNoms);
   }
 
+  // Rangement automatique : une fois par jour, au premier chargement de claude.ai (désactivable dans le menu)
+  const autoArchiver = () => {
+    try {
+      if (localStorage.getItem('up.autoArch') === '0') return;
+      const jour = new Date().toISOString().slice(0, 10);
+      if (localStorage.getItem('up.autoArchJour') === jour) return;
+      localStorage.setItem('up.autoArchJour', jour);
+      setTimeout(() => archiverVieilles(true).catch(() => {}), 15000);
+    } catch (e) {}
+  };
+  if (typeof GM_registerMenuCommand === 'function') {
+    const on = localStorage.getItem('up.autoArch') !== '0';
+    GM_registerMenuCommand('Archives : rangement automatique ' + (on ? '(actif) → désactiver' : '(coupé) → activer'), () => {
+      localStorage.setItem('up.autoArch', on ? '0' : '1'); toast('Rangement automatique ' + (on ? 'désactivé' : 'activé') + '. Recharge la page.', 5000);
+    });
+  }
+  autoArchiver();
   init();
 })();
