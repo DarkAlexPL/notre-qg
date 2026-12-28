@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         QG – Sync projets
 // @namespace    zantedev
-// @version      3.35
+// @version      3.36
 // @description  Script commun Alex & Léna : envoie la liste des projets Claude au QG (écran « Mes projets »), demande une fois qui utilise l'appareil et masque l'espace de l'autre, garde « Organisation QG » toujours visible et met une bulle 💬 sur Organisation Claude et Organisation QG.
 // @author       Alex – ZANTE
 // @homepageURL  https://darkalexpl.github.io/notre-qg/
@@ -124,7 +124,7 @@
   let HIDE_SPACE = '';
   const setMe = (v) => {
     ME = v; localStorage.setItem(WHO, v);
-    HIDE_SPACE = v === 'lena' ? 'Espace - Alex' : '';  // Alex voit aussi l'espace de Léna
+    HIDE_SPACE = '';  // tout le monde voit les deux espaces
     document.querySelectorAll('#up-home button').forEach((b) => { if (b.dataset.qgHid) { b.style.display = ''; delete b.dataset.qgHid; } });
   };
   function askMe() {
@@ -152,7 +152,7 @@
   const who = () => { let s = null; try { s = sessionStorage.getItem('qgSync.meSession'); } catch (e) {} return s === 'alex' || s === 'lena' ? s : ME; };
   function hideOther() {
     const w = who();
-    const hide = w === 'lena' ? 'Espace - Alex' : '';  // Alex voit les deux espaces
+    const hide = '';  // Alex et Léna voient les deux espaces
     document.querySelectorAll('#up-home button').forEach((b) => {
       const t = (b.textContent || '').trim();
       const other = hide && t.includes(hide) && t.length > hide.length + 8;
