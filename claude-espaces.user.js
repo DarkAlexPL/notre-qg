@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.26
+// @version      3.27
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -969,7 +969,7 @@
       #up-home button:nth-child(4){animation-delay:.12s} #up-home button:nth-child(5){animation-delay:.16s}
       #up-home button:nth-child(6){animation-delay:.2s} #up-home button:nth-child(n+7){animation-delay:.24s}
       @keyframes up-in { from { opacity:0; transform:translateY(10px) scale(.97); } to { opacity:1; transform:none; } }
-      #up-motd { position:absolute; left:0; right:0; bottom:14px; text-align:center; pointer-events:none; z-index:1;
+      #up-motd { position:relative; margin:26px 0 8px; text-align:center; pointer-events:none; z-index:1;
         font:italic 15px/1.4 system-ui,sans-serif; color:#fff; opacity:.6; padding:0 16px; }
       #up-snow { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
       #up-snow i { position:absolute; top:-12px; color:#fff; opacity:.75; font-style:normal; animation:up-fall linear infinite; }
@@ -1017,7 +1017,9 @@
     loadConvProj();
     // Accueil : mot du jour et neige de saison
     const home = document.getElementById('up-home');
-    if (home && !document.getElementById('up-motd')) {
+    const motd0 = document.getElementById('up-motd');
+    if (home && motd0 && home.lastElementChild !== motd0) home.appendChild(motd0);  // toujours sous les tuiles
+    if (home && !motd0) {
       const m = document.createElement('div');
       m.id = 'up-motd';
       m.textContent = motDuJour();
