@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.36
+// @version      3.37
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -985,17 +985,17 @@
       html[data-up-ac] body::before { content:''; position:fixed; top:0; left:0; right:0; height:3px; z-index:99999; pointer-events:none;
         background:linear-gradient(90deg,var(--up-ac),var(--up-ac2)); }
       nav[data-up-sb] { box-shadow:inset -3px 0 0 var(--up-sb); }
-      nav[data-up-sb]::before { content:''; position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.3;
-        background:linear-gradient(180deg, var(--up-sb) 0%, color-mix(in srgb,var(--up-sb) 45%,#000) 100%); }
-      nav[data-up-sb]::after { content:''; position:absolute; inset:0; z-index:41; pointer-events:none; opacity:.24;
+      nav[data-up-sb]::before { content:''; position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.42;
+        background:linear-gradient(180deg, var(--up-sb) 0%, color-mix(in srgb,var(--up-sb) 78%,#000) 100%); }
+      nav[data-up-sb]::after { content:''; position:absolute; inset:0; z-index:41; pointer-events:none; opacity:.1;
         background-image:var(--up-pi); background-size:var(--up-ps);
-        -webkit-mask-image:linear-gradient(180deg, transparent 5%, #000 85%); mask-image:linear-gradient(180deg, transparent 5%, #000 85%); }
+        -webkit-mask-image:linear-gradient(90deg, #000, transparent 70%); mask-image:linear-gradient(90deg, #000, transparent 70%); }
       html[data-up-bg] body::after { content:''; position:fixed; inset:0; z-index:30; pointer-events:none;
-        background:radial-gradient(ellipse 90% 50% at 50% 0%, color-mix(in srgb,var(--up-sb) 24%,transparent), transparent 72%),
-                   color-mix(in srgb,var(--up-sb) 6%,transparent); }
-      html[data-up-bg]::after { content:''; position:fixed; inset:0; z-index:31; pointer-events:none; opacity:.08;
+        background:radial-gradient(ellipse 90% 50% at 50% 0%, color-mix(in srgb,var(--up-sb) 30%,transparent), transparent 72%),
+                   color-mix(in srgb,var(--up-sb) 9%,transparent); }
+      html[data-up-bg]::after { content:''; position:fixed; inset:0; z-index:31; pointer-events:none; opacity:.035;
         background-image:var(--up-pi); background-size:var(--up-ps);
-        -webkit-mask-image:linear-gradient(180deg, transparent, #000 90%); mask-image:linear-gradient(180deg, transparent, #000 90%); }
+        -webkit-mask-image:linear-gradient(90deg, transparent 55%, #000); mask-image:linear-gradient(90deg, transparent 55%, #000); }
       #up-themes { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0 28px; position:relative; z-index:1; }
       #up-themes button { all:unset; cursor:pointer; width:42px; height:42px; border-radius:50%; display:grid; place-items:center;
         font-size:20px; background:#ffffff14; border:2px solid transparent; }
