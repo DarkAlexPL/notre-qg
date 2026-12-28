@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.25
+// @version      3.26
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -315,6 +315,7 @@
       (a.closest('li') || a).style.display = on && id !== active ? 'none' : '';
     });
     updateButton();
+    embellir();
   }
 
   // Une nouvelle discussion apparaît : on recharge la liste (max toutes les 8 s)
@@ -923,6 +924,122 @@
       newMode = onHomePage; // la page d'accueil de claude.ai = une nouvelle discussion
       openHome();
     }
+  }
+
+  // ---------- Décor : couleur par espace, pastilles, accueil vivant, détails de lecture ----------
+  // Désactivable : menu Tampermonkey « Décor Claude », ou localStorage up.deco = '0'.
+  const DECO_ON = localStorage.getItem('up.deco') !== '0';
+  const ACCENTS = {
+    'Espace - Alex': ['#2786b8', '#4fb3d9'],
+    'Espace - Léna': ['#8b5cf6', '#c084fc'],
+    'Voyage': ['#00b4d8', '#48cae4'],
+    'Agent IA Vinted - Léna & Alex': ['#2a9d8f', '#52b788'],
+    'Applications - Léna & Alex': ['#ec5fa6', '#f28482'],
+  };
+  const MOTS = [
+    'Une chose après l\'autre, et tout avance.', 'Aujourd\'hui est un bon jour pour bien ranger.',
+    'Petit pas par petit pas, on y arrive.', 'Ensemble, c\'est plus simple.', 'Un peu d\'ordre, beaucoup de calme.',
+    'Ce qui est écrit est déjà à moitié fait.', 'Prenez le temps, ça vaut le coup.',
+  ];
+  const motDuJour = () => MOTS[Math.floor(Date.now() / 86400000) % MOTS.length];
+  const saison = () => { const m = new Date().getMonth(); return m === 11 || m === 0; };
+  let convProj = new Map();            // discussion → projet
+  let convAt = 0;
+
+  function addDecoStyle() {
+    if (document.getElementById('up-deco')) return;
+    const st = document.createElement('style');
+    st.id = 'up-deco';
+    st.textContent = `
+      html[data-up-ac] body::before { content:''; position:fixed; top:0; left:0; right:0; height:3px; z-index:99999; pointer-events:none;
+        background:linear-gradient(90deg,var(--up-ac),var(--up-ac2)); }
+      html[data-up-ac] ::selection { background:color-mix(in srgb,var(--up-ac) 35%,transparent); }
+      html[data-up-ac] textarea, html[data-up-ac] [contenteditable="true"] { caret-color:var(--up-ac); }
+      html[data-up-ac] button[aria-label^="Envoyer"] { background:var(--up-ac) !important; }
+      html[data-up-ac] [data-testid="user-message"] { border-radius:18px; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--up-ac) 30%,transparent); }
+      html[data-up-ac] fieldset:has([data-testid="chat-input"]) { border-radius:22px; box-shadow:0 0 0 1px color-mix(in srgb,var(--up-ac) 35%,transparent), 0 8px 26px -12px var(--up-ac); }
+      .font-claude-response { line-height:1.7; text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; }
+      a[data-up-i]::before { content:attr(data-up-i); display:inline-block; margin-right:6px; }
+      a[data-up-dc] { box-shadow:inset 3px 0 0 var(--up-dc); border-radius:6px; }
+      #up-home::after { content:''; position:absolute; inset:0; pointer-events:none; opacity:.10;
+        background:radial-gradient(ellipse at 50% 0%, var(--up-ac,#9b5de5), transparent 65%); }
+      #up-home button { transition:transform .18s ease, box-shadow .18s ease; animation:up-in .38s ease backwards; }
+      #up-home button:hover { transform:translateY(-3px); }
+      #up-home button:nth-child(2){animation-delay:.04s} #up-home button:nth-child(3){animation-delay:.08s}
+      #up-home button:nth-child(4){animation-delay:.12s} #up-home button:nth-child(5){animation-delay:.16s}
+      #up-home button:nth-child(6){animation-delay:.2s} #up-home button:nth-child(n+7){animation-delay:.24s}
+      @keyframes up-in { from { opacity:0; transform:translateY(10px) scale(.97); } to { opacity:1; transform:none; } }
+      #up-motd { position:absolute; left:0; right:0; bottom:14px; text-align:center; pointer-events:none; z-index:1;
+        font:italic 15px/1.4 system-ui,sans-serif; color:#fff; opacity:.6; padding:0 16px; }
+      #up-snow { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+      #up-snow i { position:absolute; top:-12px; color:#fff; opacity:.75; font-style:normal; animation:up-fall linear infinite; }
+      @keyframes up-fall { to { transform:translateY(105vh) translateX(30px); } }
+      @media (prefers-reduced-motion: reduce) { #up-snow, #up-home button { animation:none !important; } }`;
+    document.head.appendChild(st);
+  }
+
+  async function loadConvProj() {
+    if (Date.now() - convAt < 60000 || !orgId) return;
+    convAt = Date.now();
+    try {
+      const l = list(await api(`/organizations/${orgId}/chat_conversations`));
+      const m = new Map();
+      l.forEach((c) => { const pu = c.project_uuid || (c.project && c.project.uuid); if (pu) m.set(c.uuid, pu); });
+      convProj = m;
+      embellir();
+    } catch (e) { /* pas grave : le décor est facultatif */ }
+  }
+
+  function embellir() {
+    if (!DECO_ON || !document.body) return;
+    addDecoStyle();
+    const ap = projects.find((x) => x.uuid === active);
+    const root = ap ? ap.name.split(SEP)[0].trim() : '';
+    const ac = ACCENTS[root];
+    const h = document.documentElement;
+    if (ac) { h.dataset.upAc = '1'; h.style.setProperty('--up-ac', ac[0]); h.style.setProperty('--up-ac2', ac[1]); }
+    else { delete h.dataset.upAc; }
+    // Pastilles : symbole et liseré du projet sur chaque discussion et projet des listes de claude.ai
+    const byId = new Map(projects.map((p) => [p.uuid, p]));
+    const tag = (a, p) => {
+      if (!p || a.closest('#up-home')) return;
+      const lk = look(p.name);
+      const emo = lk.icon && !lk.icon.startsWith('flag') ? lk.icon : '';
+      if (emo && a.dataset.upI !== emo) a.dataset.upI = emo;
+      a.dataset.upDc = '1';
+      a.style.setProperty('--up-dc', lk.color);
+    };
+    document.querySelectorAll('a[href*="/chat/"]').forEach((a) => {
+      const id = idFrom(a.getAttribute('href'), 'chat');
+      tag(a, byId.get(convProj.get(id)));
+    });
+    document.querySelectorAll('a[href*="/project/"]').forEach((a) => tag(a, byId.get(idFrom(a.getAttribute('href'), 'project'))));
+    loadConvProj();
+    // Accueil : mot du jour et neige de saison
+    const home = document.getElementById('up-home');
+    if (home && !document.getElementById('up-motd')) {
+      const m = document.createElement('div');
+      m.id = 'up-motd';
+      m.textContent = motDuJour();
+      home.appendChild(m);
+      if (saison()) {
+        const sn = document.createElement('div');
+        sn.id = 'up-snow';
+        for (let i = 0; i < 22; i++) {
+          const f = document.createElement('i');
+          f.textContent = i % 3 ? '❄' : '•';
+          f.style.left = (i * 4.6 + Math.random() * 3) + '%';
+          f.style.fontSize = (9 + Math.random() * 12) + 'px';
+          f.style.animationDuration = (9 + Math.random() * 10) + 's';
+          f.style.animationDelay = (-Math.random() * 14) + 's';
+          sn.appendChild(f);
+        }
+        home.prepend(sn);
+      }
+    }
+  }
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Décor Claude : ' + (DECO_ON ? 'désactiver' : 'activer'), () => { localStorage.setItem('up.deco', DECO_ON ? '0' : '1'); location.reload(); });
   }
 
   init();
