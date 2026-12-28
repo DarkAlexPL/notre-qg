@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.24
+// @version      3.25
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -25,7 +25,7 @@
   // ===== Symboles et couleurs (modifiables) =====
   // [mot présent dans le nom du projet, symbole, couleur]
   const STYLES = [
-    ['Espace - Alex',   '🫅', '#bc002d'],
+    ['Espace - Alex',   '🫅', '#2786b8'],
     ['Hors agent',      '🧰', '#adb5bd'],
     ['Salle',           '🏋️', '#ef476f'],
     ['Alimentation',    '🍽️', '#f4a261'],
@@ -35,7 +35,7 @@
     ['Comment utiliser','💡', '#e9c46a'],
     ['CV',              '💼', '#4895ef'],
     ['LinkedIn',        '🔗', '#0a66c2'],
-    ['Espace - Léna',   '👸', '#f28482'],
+    ['Espace - Léna',   '👸', '#8b5cf6'],
     ['Euridis',         '🎓', '#9b5de5'],
     ['Grand Oral',      '🎤', '#0082c3'],
     ['TNI',             '🧠', '#7b2cbf'],
@@ -187,7 +187,27 @@
   const emojiFlag = (code) => code.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
 
   // Le symbole vient d'abord du dernier niveau ("Santé"), sinon du chemin complet
+  // Couleurs des personnes (comme dans Notre QG) : Alex = bleu, Léna = violet.
+  // L'espace prend la couleur de base, ses sous-projets des nuances de la même famille.
+  const FAMILLES = {
+    'Espace - Alex': ['#2786b8', ['#3d9bd0', '#1f6fa0', '#18b2d8', '#4fb3d9', '#2a6fdb', '#1a93a8', '#5aa9e6', '#3a7bd5']],
+    'Espace - Léna': ['#8b5cf6', ['#a78bfa', '#7c3aed', '#c084fc', '#9b6ee1', '#b57bee', '#6d4bd8', '#d19bff', '#8e7cf0']],
+  };
+  function famille(path) {
+    const racine = path.split(SEP)[0];
+    const f = FAMILLES[racine];
+    if (!f) return null;
+    if (path === racine) return f[0];
+    let h = 0;
+    for (const ch of path) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return f[1][h % f[1].length];
+  }
   function look(path) {
+    const r = look0(path);
+    const c = famille(path);
+    return c ? { icon: r.icon, color: c } : r;
+  }
+  function look0(path) {
     if (EXACT[path]) return { icon: EXACT[path][0], color: EXACT[path][1] };
     const parts = path.split(SEP);
     const last = parts[parts.length - 1];
@@ -357,8 +377,8 @@
   // ---------- Page Artéfacts : dossiers avec symbole, rangement par dossier ----------
   // [nom du dossier, symbole, couleur]  (flag-jp = drapeau japonais en image)
   const ART_FOLDERS = {
-    'Artéfacts Alex': ['🫅', '#bc002d'],
-    'Artéfacts Léna': ['👸', '#f28482'],
+    'Artéfacts Alex': ['🫅', '#2786b8'],
+    'Artéfacts Léna': ['👸', '#8b5cf6'],
     'Artéfacts Voyage': ['✈️', '#00b4d8'],
     'Artéfacts Salle & repas': ['🥗', '#52b788'],
     'Artéfacts Applications': ['📱', '#ec5fa6'],
