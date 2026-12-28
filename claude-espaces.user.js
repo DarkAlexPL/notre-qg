@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.43
+// @version      3.44
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -1177,10 +1177,7 @@
     await loadOrg();
     const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
     const byId = new Map(allP.map((p) => [p.uuid, p]));
-    const rep0 = prompt('Archiver les discussions sans activité depuis combien de jours ?', '90');
-    const days = parseInt(rep0, 10);
-    if (!days) return;
-    const filtre = (prompt('Seulement dans un espace ? Écris son nom (ex. Espace - Léna). Laisse vide pour tous les projets.', '') || '').trim().toLowerCase();
+    const days = 30, filtre = '';  // automatique : 30 jours, tous les projets, sans question
     const cut = Date.now() - days * 86400000;
     const chats = await toutesDiscussions();
     const todo = new Map();
@@ -1196,7 +1193,6 @@
     const n = [...todo.values()].reduce((a, b) => a + b.length, 0);
     if (!n) { toast('Archives : rien à archiver (' + chats.length + ' discussions lues, aucune plus vieille que ' + days + ' jours).', 8000); return; }
     const lignes = [...todo].slice(0, 14).map(([pu, a]) => '• ' + byId.get(pu).name.trim() + ' / Archives : ' + a.length);
-    if (!confirm('Archiver ' + n + ' discussion(s) sans activité depuis ' + days + ' jours ?\n\n' + lignes.join('\n') + (todo.size > 14 ? '\n…' : '') + '\n\nElles seront déplacées (rien n\'est supprimé).')) return;
     toast('Archivage en cours…', 60000);
     const res = []; let ok = 0, ko = 0, erreur = '';
     for (const [pu, arr] of todo) {
@@ -1328,7 +1324,7 @@
   }
 
   if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('Archives : ranger les vieilles discussions', () => archiverVieilles().catch((e) => toast('Archives : ' + e.message, 10000)));
+    GM_registerMenuCommand('Archives : ranger (30 jours, automatique)', () => archiverVieilles().catch((e) => toast('Archives : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : copier la liste (pour renommer)', () => listePourRenommer().catch((e) => toast('Liste : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : coller les nouveaux noms', appliquerNoms);
   }
