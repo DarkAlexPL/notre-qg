@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.42
+// @version      3.43
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -1286,7 +1286,7 @@
       const byName = new Map(allP.map((p) => [p.name.trim(), p]));
       const archs = new Map(allP.filter((p) => /\/\s*Archives$/i.test(p.name.trim())).map((p) => [p.uuid, p]));
       const chats = (await toutesDiscussions()).filter((c) => archs.has(projUuid(c)))
-        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+        .sort((a, b) => String(b.created_at || b.updated_at).localeCompare(String(a.created_at || a.updated_at)));
       if (!chats.length) { info.textContent = 'Aucune discussion archivée pour le moment.'; return; }
       info.textContent = chats.length + ' discussion' + (chats.length > 1 ? 's' : '') + ' archivée' + (chats.length > 1 ? 's' : '') + '.';
       const q = el('input', { width: '100%', boxSizing: 'border-box', padding: '10px 12px', margin: '6px 0 14px', borderRadius: '10px', border: '1px solid #444', background: '#1b1b19', color: '#fff', font: '15px system-ui' });
@@ -1306,7 +1306,7 @@
           const row = el('div', { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', margin: '0 0 6px', borderRadius: '10px', background: '#232323', border: '1px solid #3a3a3a' });
           const t = el('a', { flex: 1, color: '#fff', textDecoration: 'none', font: '14px system-ui', overflow: 'hidden' }, c.name || '(sans titre)');
           t.href = '/chat/' + c.uuid;
-          const d = el('span', { opacity: 0.5, font: '12px system-ui', whiteSpace: 'nowrap' }, String(c.updated_at || '').slice(0, 10));
+          const d = el('span', { opacity: 0.5, font: '12px system-ui', whiteSpace: 'nowrap' }, 'créée ' + String(c.created_at || c.updated_at || '').slice(0, 10));
           const b = el('button', { padding: '7px 11px', borderRadius: '9px', border: 0, background: '#2786b8', color: '#fff', font: '13px system-ui', whiteSpace: 'nowrap' }, '↩ Remettre');
           b.onclick = async () => {
             const parent = byName.get(nom);
