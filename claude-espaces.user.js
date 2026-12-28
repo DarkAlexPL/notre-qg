@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.39
+// @version      3.40
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -26,6 +26,7 @@
   // [mot présent dans le nom du projet, symbole, couleur]
   const STYLES = [
     ['Espace - Alex',   '🫅', '#2786b8'],
+    ['Archives',        '🗄️', '#8d99ae'],
     ['Hors agent',      '🧰', '#adb5bd'],
     ['Salle',           '🏋️', '#ef476f'],
     ['Alimentation',    '🍽️', '#f4a261'],
@@ -121,7 +122,7 @@
   const orderIdx = (parent, name) => { const i = (ORDER[parent] || []).indexOf(name); return i === -1 ? 99 : i; };
 
   // Toujours rangés en dernier
-  const LAST = ['autre', 'autres', 'à trier'];
+  const LAST = ['autre', 'autres', 'à trier', 'archives'];
   const rank = (name) => {
     const n = name.toLowerCase();
     const i = LAST.findIndex((k) => n === k || n.startsWith(k + ' '));
@@ -1149,6 +1150,113 @@
     await loadProjects().catch(() => {});
   }
   if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Consignes des projets : compléter', appliquerConsignes);
+
+  // ---------- Archives : vieilles discussions rangées dans « <projet> / Archives » ----------
+  const aj = async (method, path, body) => {
+    const r = await fetch('/api' + path, { method, credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const t = await r.text();
+    if (!r.ok) throw new Error(r.status + ' ' + t.slice(0, 120));
+    try { return JSON.parse(t); } catch (e) { return {}; }
+  };
+  async function toutesDiscussions() {
+    await loadOrg();
+    let l;
+    try { l = list(await api(`/organizations/${orgId}/chat_conversations?limit=1000`)); }
+    catch (e) { l = list(await api(`/organizations/${orgId}/chat_conversations`)); }
+    return l;
+  }
+  const projUuid = (c) => c.project_uuid || (c.project && c.project.uuid) || '';
+  async function archiverVieilles() {
+    await loadOrg();
+    const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
+    const byId = new Map(allP.map((p) => [p.uuid, p]));
+    const rep0 = prompt('Archiver les discussions sans activité depuis combien de jours ?', '90');
+    const days = parseInt(rep0, 10);
+    if (!days) return;
+    const cut = Date.now() - days * 86400000;
+    const chats = await toutesDiscussions();
+    const todo = new Map();
+    for (const c of chats) {
+      const pu = projUuid(c), pr = byId.get(pu);
+      if (!pr || /\/\s*Archives$/i.test(pr.name.trim())) continue;
+      if (c.is_starred || KEEP.some((k) => (c.name || '').toLowerCase().includes(k.toLowerCase()))) continue;
+      if (new Date(c.updated_at || c.created_at).getTime() > cut) continue;
+      if (!todo.has(pu)) todo.set(pu, []);
+      todo.get(pu).push(c);
+    }
+    const n = [...todo.values()].reduce((a, b) => a + b.length, 0);
+    if (!n) { toast('Archives : rien à archiver (' + chats.length + ' discussions lues, aucune plus vieille que ' + days + ' jours).', 8000); return; }
+    const lignes = [...todo].slice(0, 14).map(([pu, a]) => '• ' + byId.get(pu).name.trim() + ' / Archives : ' + a.length);
+    if (!confirm('Archiver ' + n + ' discussion(s) sans activité depuis ' + days + ' jours ?\n\n' + lignes.join('\n') + (todo.size > 14 ? '\n…' : '') + '\n\nElles seront déplacées (rien n\'est supprimé).')) return;
+    toast('Archivage en cours…', 60000);
+    const res = []; let ok = 0, ko = 0, erreur = '';
+    for (const [pu, arr] of todo) {
+      const parent = byId.get(pu).name.trim();
+      const nom = parent + ' / Archives';
+      let ar = allP.find((p) => p.name.trim() === nom);
+      try {
+        if (!ar) {
+          ar = await aj('POST', `/organizations/${orgId}/projects`, { name: nom, description: 'Anciennes discussions de « ' + parent + ' ».', is_private: true });
+          allP.push(ar);
+          try { await aj('PUT', `/organizations/${orgId}/projects/${ar.uuid}`, { name: nom, description: ar.description || '', is_starred: false }); } catch (e) { /* désépinglage au mieux */ }
+          res.push('+ créé : ' + nom);
+        }
+      } catch (e) { ko += arr.length; erreur = erreur || e.message; res.push('✗ ' + nom + ' : ' + e.message); continue; }
+      for (const c of arr) {
+        try { await aj('PUT', `/organizations/${orgId}/chat_conversations/${c.uuid}`, { project_uuid: ar.uuid }); ok++; }
+        catch (e) { ko++; erreur = erreur || e.message; }
+      }
+    }
+    toast('Archives\n' + res.slice(0, 12).join('\n') + '\n✓ ' + ok + ' déplacée(s)' + (ko ? '  ✗ ' + ko + ' (' + erreur + ')' : '') + '\nVérifie que les nouveaux projets Archives ne sont pas épinglés.', 30000);
+    await loadProjects().catch(() => {});
+  }
+
+  // ---------- Renommer les discussions : liste à copier, puis noms à coller ----------
+  function fenetre(titre, texte, bouton, action, lecture) {
+    const old = document.getElementById('up-modal'); if (old) old.remove();
+    const m = document.createElement('div');
+    m.id = 'up-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#000b;display:grid;place-items:center;padding:12px;';
+    const b = document.createElement('div');
+    b.style.cssText = 'background:#262624;color:#eee;border-radius:14px;padding:14px;width:min(640px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px;font:14px system-ui,sans-serif;';
+    const h = document.createElement('div'); h.textContent = titre; h.style.cssText = 'font-weight:600;font-size:16px';
+    const ta = document.createElement('textarea'); ta.value = texte || ''; ta.readOnly = !!lecture;
+    ta.style.cssText = 'width:100%;height:50vh;background:#1b1b19;color:#eee;border:1px solid #444;border-radius:8px;padding:8px;font:12px monospace;';
+    const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+    const mk = (t, f) => { const x = document.createElement('button'); x.textContent = t; x.onclick = f; x.style.cssText = 'padding:9px 14px;border-radius:9px;border:0;background:#444;color:#fff;font-size:14px'; return x; };
+    const go = mk(bouton, async () => { try { await action(ta.value, ta); } catch (e) { toast('Erreur : ' + e.message, 8000); } });
+    go.style.background = '#2786b8';
+    r.append(mk('Fermer', () => m.remove()), go);
+    b.append(h, ta, r); m.append(b); document.body.appendChild(m);
+    if (lecture) { ta.focus(); ta.select(); }
+  }
+  async function listePourRenommer() {
+    await loadOrg();
+    const allP = list(await api(`/organizations/${orgId}/projects`));
+    const byId = new Map(allP.map((p) => [p.uuid, p.name.trim()]));
+    const chats = await toutesDiscussions();
+    const txt = chats.map((c) => [c.uuid, byId.get(projUuid(c)) || '(sans projet)', (c.updated_at || '').slice(0, 10), (c.name || '(sans titre)').replace(/\|/g, '/')].join(' | ')).join('\n');
+    fenetre(chats.length + ' discussions — copie tout et colle-le dans la discussion « Organisation Claude »', txt, 'Copier', async (v) => { await navigator.clipboard.writeText(v); toast('Copié', 2500); }, true);
+  }
+  function appliquerNoms() {
+    fenetre('Colle ici la liste de renommages envoyée par Claude (format JSON)', '', 'Renommer', async (v, ta) => {
+      let arr; try { arr = JSON.parse(v); } catch (e) { toast('Ce n\'est pas du JSON valide.', 6000); return; }
+      if (!Array.isArray(arr) || !arr.length) { toast('Liste vide.', 4000); return; }
+      if (!confirm('Renommer ' + arr.length + ' discussion(s) ?')) return;
+      await loadOrg();
+      let ok = 0, ko = 0, erreur = '';
+      for (const x of arr) {
+        try { await aj('PUT', `/organizations/${orgId}/chat_conversations/${x.id}`, { name: x.name }); ok++; }
+        catch (e) { ko++; erreur = erreur || e.message; }
+      }
+      toast('Renommées : ' + ok + (ko ? '   Échecs : ' + ko + ' (' + erreur + ')' : ''), 15000);
+    });
+  }
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Archives : ranger les vieilles discussions', () => archiverVieilles().catch((e) => toast('Archives : ' + e.message, 10000)));
+    GM_registerMenuCommand('Discussions : copier la liste (pour renommer)', () => listePourRenommer().catch((e) => toast('Liste : ' + e.message, 10000)));
+    GM_registerMenuCommand('Discussions : coller les nouveaux noms', appliquerNoms);
+  }
 
   init();
 })();
