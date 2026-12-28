@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.23
+// @version      3.24
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -25,7 +25,7 @@
   // ===== Symboles et couleurs (modifiables) =====
   // [mot présent dans le nom du projet, symbole, couleur]
   const STYLES = [
-    ['Espace - Alex',   'flag-jp', '#bc002d'],
+    ['Espace - Alex',   '🫅', '#bc002d'],
     ['Hors agent',      '🧰', '#adb5bd'],
     ['Salle',           '🏋️', '#ef476f'],
     ['Alimentation',    '🍽️', '#f4a261'],
@@ -35,7 +35,7 @@
     ['Comment utiliser','💡', '#e9c46a'],
     ['CV',              '💼', '#4895ef'],
     ['LinkedIn',        '🔗', '#0a66c2'],
-    ['Espace - Léna',   '🌸', '#f28482'],
+    ['Espace - Léna',   '👸', '#f28482'],
     ['Euridis',         '🎓', '#9b5de5'],
     ['Grand Oral',      '🎤', '#0082c3'],
     ['TNI',             '🧠', '#7b2cbf'],
@@ -357,8 +357,8 @@
   // ---------- Page Artéfacts : dossiers avec symbole, rangement par dossier ----------
   // [nom du dossier, symbole, couleur]  (flag-jp = drapeau japonais en image)
   const ART_FOLDERS = {
-    'Artéfacts Alex': ['flag-jp', '#bc002d'],
-    'Artéfacts Léna': ['🌸', '#f28482'],
+    'Artéfacts Alex': ['🫅', '#bc002d'],
+    'Artéfacts Léna': ['👸', '#f28482'],
     'Artéfacts Voyage': ['✈️', '#00b4d8'],
     'Artéfacts Salle & repas': ['🥗', '#52b788'],
     'Artéfacts Applications': ['📱', '#ec5fa6'],
