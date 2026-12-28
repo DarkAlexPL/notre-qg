@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.40
+// @version      3.41
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -1173,12 +1173,14 @@
     const rep0 = prompt('Archiver les discussions sans activité depuis combien de jours ?', '90');
     const days = parseInt(rep0, 10);
     if (!days) return;
+    const filtre = (prompt('Seulement dans un espace ? Écris son nom (ex. Espace - Léna). Laisse vide pour tous les projets.', '') || '').trim().toLowerCase();
     const cut = Date.now() - days * 86400000;
     const chats = await toutesDiscussions();
     const todo = new Map();
     for (const c of chats) {
       const pu = projUuid(c), pr = byId.get(pu);
       if (!pr || /\/\s*Archives$/i.test(pr.name.trim())) continue;
+      if (filtre && !pr.name.trim().toLowerCase().startsWith(filtre)) continue;
       if (c.is_starred || KEEP.some((k) => (c.name || '').toLowerCase().includes(k.toLowerCase()))) continue;
       if (new Date(c.updated_at || c.created_at).getTime() > cut) continue;
       if (!todo.has(pu)) todo.set(pu, []);
