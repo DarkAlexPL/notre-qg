@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.29
+// @version      3.30
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -626,14 +626,14 @@
     document.head.appendChild(st);
   }
 
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = el('div', {
       position: 'fixed', left: '50%', bottom: '30px', transform: 'translateX(-50%)', zIndex: 100000,
       background: '#333', color: '#fff', padding: '12px 16px', borderRadius: '12px',
-      font: '14px system-ui', maxWidth: '90vw', boxShadow: '0 4px 16px #0008',
+      font: '14px system-ui', maxWidth: '90vw', boxShadow: '0 4px 16px #0008', whiteSpace: 'pre-line',
     }, msg);
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 6000);
+    setTimeout(() => t.remove(), ms || 6000);
   }
 
   function el(tag, style, text) {
@@ -1085,6 +1085,50 @@
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Décor Claude : ' + (DECO_ON ? 'désactiver' : 'activer'), () => { localStorage.setItem('up.deco', DECO_ON ? '0' : '1'); location.reload(); });
   }
+
+  // ---------- Consignes de projet : ajoutées seulement là où il n'y en a pas encore ----------
+  // Menu Tampermonkey « Consignes des projets : compléter ». Ne remplace jamais une consigne existante.
+  const CONSIGNES = {
+    'Voyage / Léna & Alex / Vietnam': {
+      desc: 'Vietnam en octobre 2027, à trois : budget, vols, itinéraire et réservations.',
+      txt: 'Nous préparons un voyage au Vietnam en octobre 2027, à trois personnes. Réponds en français. Donne toujours les prix en euros, deux fois : par personne et pour le groupe de trois. Budget visé : 2000 €. Propose des plans jour par jour réalistes (trajets compris), signale ce qui peut avoir changé (visa, prix, météo de saison) et propose d\'abord l\'essentiel avant le détail.',
+    },
+    'Espace - Alex / Euridis': {
+      txt: 'Ce projet concerne le Bachelor BDHT d\'Alex à Euridis Business School (Business Developer en Hautes Technologies, parcours Tech). Aide pour les cours, devoirs, fiches de révision et oraux. Réponds en français, de façon claire et structurée, avec des exemples concrets.',
+    },
+    'Espace - Léna / Euridis': {
+      txt: 'Ce projet concerne le Master IAHT de Léna à Euridis (cours, TP, oraux, travaux de groupe). Réponds en français, de façon claire et structurée. Pour réviser, propose des fiches courtes et des questions d\'entraînement.',
+    },
+    'Espace - Léna / Inetum': {
+      txt: 'Ce projet concerne l\'alternance de Léna chez Inetum. Aide pour les missions, mails, comptes rendus et préparation de réunions. Ton professionnel et concis, en français.',
+    },
+    'Espace - Alex / Projets / Pro / Clients': {
+      txt: 'Ce projet concerne les clients d\'Alex et sa micro-entreprise ZANTE (sites web, communication Instagram). Réponds en français, de façon professionnelle et concrète, avec des livrables prêts à utiliser (textes, plans de contenu, code).',
+    },
+    'Applications - Léna & Alex / Notre QG': {
+      txt: 'Notre QG est l\'appli web commune d\'Alex et Léna (to-do partagée, courses, ménage, budget, collection Pokémon). Réponds en français. Quand on parle de modifier l\'appli, propose des changements simples et compatibles avec ce qui existe déjà.',
+    },
+  };
+  async function appliquerConsignes() {
+    const res = [];
+    for (const [name, c] of Object.entries(CONSIGNES)) {
+      const pr = projects.find((x) => x.name.trim() === name);
+      if (!pr) { res.push('— ' + name + ' : introuvable'); continue; }
+      try {
+        const cur = await api(`/organizations/${orgId}/projects/${pr.uuid}`);
+        const dejaTxt = cur.prompt_template && cur.prompt_template.trim();
+        const body = { name: cur.name, description: c.desc || cur.description || '', prompt_template: dejaTxt ? cur.prompt_template : c.txt };
+        if (dejaTxt && !c.desc) { res.push('= ' + name + ' : consigne déjà là'); continue; }
+        const r = await fetch(`/api/organizations/${orgId}/projects/${pr.uuid}`, {
+          method: 'PUT', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+        });
+        res.push((r.ok ? '✓ ' : '✗ ' + r.status + ' ') + name + (dejaTxt ? ' (description)' : ''));
+      } catch (e) { res.push('✗ ' + name + ' : ' + e.message); }
+    }
+    toast('Consignes des projets\n' + res.join('\n'), 20000);
+    await loadProjects().catch(() => {});
+  }
+  if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Consignes des projets : compléter', appliquerConsignes);
 
   init();
 })();
