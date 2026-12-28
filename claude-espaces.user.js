@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.28
+// @version      3.29
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -936,6 +936,18 @@
     'Agent IA Vinted - Léna & Alex': ['#2a9d8f', '#52b788'],
     'Applications - Léna & Alex': ['#ec5fa6', '#f28482'],
   };
+  // Thèmes au choix (pastilles en bas de l'accueil). « Auto » = couleur de l'espace actif.
+  const THEMES = {
+    auto:   { e: '✨', n: 'Auto (couleur de l\'espace)' },
+    ocean:  { e: '🌊', n: 'Océan',   ac: ['#0ea5e9', '#38bdf8'] },
+    foret:  { e: '🌿', n: 'Forêt',   ac: ['#16a34a', '#86efac'] },
+    sunset: { e: '🌅', n: 'Coucher de soleil', ac: ['#f97316', '#ec4899'] },
+    nuit:   { e: '🌙', n: 'Nuit',    ac: ['#6366f1', '#a855f7'] },
+    sakura: { e: '🌸', n: 'Sakura',  ac: ['#ec4899', '#f9a8d4'] },
+    noel:   { e: '🎄', n: 'Noël',    ac: ['#dc2626', '#16a34a'], neige: true },
+    sobre:  { e: '⚪', n: 'Sobre',   ac: ['#9ca3af', '#d1d5db'] },
+  };
+  const themeNow = () => { const t = localStorage.getItem('up.theme') || 'auto'; return THEMES[t] ? t : 'auto'; };
   const MOTS = [
     'Une chose après l\'autre, et tout avance.', 'Aujourd\'hui est un bon jour pour bien ranger.',
     'Petit pas par petit pas, on y arrive.', 'Ensemble, c\'est plus simple.', 'Un peu d\'ordre, beaucoup de calme.',
@@ -953,6 +965,12 @@
     st.textContent = `
       html[data-up-ac] body::before { content:''; position:fixed; top:0; left:0; right:0; height:3px; z-index:99999; pointer-events:none;
         background:linear-gradient(90deg,var(--up-ac),var(--up-ac2)); }
+      html[data-up-tint] body::after { content:''; position:fixed; inset:0; z-index:99998; pointer-events:none;
+        background:var(--up-ac); opacity:.07; mix-blend-mode:color; }
+      #up-themes { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0 28px; position:relative; z-index:1; }
+      #up-themes button { all:unset; cursor:pointer; width:42px; height:42px; border-radius:50%; display:grid; place-items:center;
+        font-size:20px; background:#ffffff14; border:2px solid transparent; }
+      #up-themes button.on { border-color:var(--up-ac,#fff); background:#ffffff26; }
       html[data-up-ac] ::selection { background:color-mix(in srgb,var(--up-ac) 35%,transparent); }
       html[data-up-ac] textarea, html[data-up-ac] [contenteditable="true"] { caret-color:var(--up-ac); }
       html[data-up-ac] button[aria-label^="Envoyer"] { background:var(--up-ac) !important; }
@@ -994,10 +1012,12 @@
     addDecoStyle();
     const ap = projects.find((x) => x.uuid === active);
     const root = ap ? ap.name.split(SEP)[0].trim() : '';
-    const ac = ACCENTS[root];
+    const tk = themeNow();
+    const ac = tk !== 'auto' ? THEMES[tk].ac : ACCENTS[root];
     const h = document.documentElement;
     if (ac) { h.dataset.upAc = '1'; h.style.setProperty('--up-ac', ac[0]); h.style.setProperty('--up-ac2', ac[1]); }
     else { delete h.dataset.upAc; }
+    if (tk !== 'auto') h.dataset.upTint = '1'; else delete h.dataset.upTint;
     // Pastilles : symbole et liseré du projet sur chaque discussion et projet des listes de claude.ai
     const byId = new Map(projects.map((p) => [p.uuid, p]));
     const tag = (a, p) => {
@@ -1017,13 +1037,12 @@
     // Accueil : mot du jour et neige de saison
     const home = document.getElementById('up-home');
     const motd0 = document.getElementById('up-motd');
-    if (home && motd0 && home.lastElementChild !== motd0) home.appendChild(motd0);  // toujours sous les tuiles
     if (home && !motd0) {
       const m = document.createElement('div');
       m.id = 'up-motd';
       m.textContent = motDuJour();
       home.appendChild(m);
-      if (saison()) {
+      if (saison() || THEMES[tk].neige) {
         const sn = document.createElement('div');
         sn.id = 'up-snow';
         for (let i = 0; i < 22; i++) {
@@ -1037,6 +1056,30 @@
         }
         home.prepend(sn);
       }
+    }
+    // Pastilles de thème, toujours en bas de l'accueil
+    let th = document.getElementById('up-themes');
+    if (home && !th) {
+      th = document.createElement('div');
+      th.id = 'up-themes';
+      Object.entries(THEMES).forEach(([k, t]) => {
+        const b = document.createElement('button');
+        b.textContent = t.e;
+        b.title = t.n;
+        b.setAttribute('aria-label', 'Thème ' + t.n);
+        if (k === tk) b.className = 'on';
+        b.onclick = () => {
+          localStorage.setItem('up.theme', k);
+          ['up-motd', 'up-snow', 'up-themes'].forEach((id) => { const x = document.getElementById(id); if (x) x.remove(); });
+          embellir();
+        };
+        th.appendChild(b);
+      });
+      home.appendChild(th);
+    } else if (home && th && home.lastElementChild !== th) {
+      const mm = document.getElementById('up-motd');
+      if (mm) home.appendChild(mm);   // mot du jour puis pastilles, toujours sous les tuiles
+      home.appendChild(th);
     }
   }
   if (typeof GM_registerMenuCommand === 'function') {
