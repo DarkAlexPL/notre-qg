@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.27
+// @version      3.28
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -959,8 +959,7 @@
       html[data-up-ac] [data-testid="user-message"] { border-radius:18px; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--up-ac) 30%,transparent); }
       html[data-up-ac] fieldset:has([data-testid="chat-input"]) { border-radius:22px; box-shadow:0 0 0 1px color-mix(in srgb,var(--up-ac) 35%,transparent), 0 8px 26px -12px var(--up-ac); }
       .font-claude-response { line-height:1.7; text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; }
-      a[data-up-i]::before { content:attr(data-up-i); display:inline-block; margin-right:6px; }
-      a[data-up-dc] { box-shadow:inset 3px 0 0 var(--up-dc); border-radius:6px; }
+      a[data-up-dc] { box-shadow:inset 3px 0 0 var(--up-dc); border-radius:0 !important; }
       #up-home::after { content:''; position:absolute; inset:0; pointer-events:none; opacity:.10;
         background:radial-gradient(ellipse at 50% 0%, var(--up-ac,#9b5de5), transparent 65%); }
       #up-home button { transition:transform .18s ease, box-shadow .18s ease; animation:up-in .38s ease backwards; }
