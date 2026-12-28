@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.34
+// @version      3.35
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -971,13 +971,22 @@
       nav[data-up-sb] { box-shadow:inset -3px 0 0 var(--up-sb); }
       nav[data-up-sb]::before { content:''; position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.3;
         background:linear-gradient(180deg, var(--up-sb) 0%, color-mix(in srgb,var(--up-sb) 45%,#000) 100%); }
-      nav[data-up-sb]::after { content:var(--up-em); position:absolute; right:-18px; bottom:84px; font-size:150px; line-height:1;
-        opacity:.12; pointer-events:none; z-index:41; transform:rotate(-12deg); }
+      html[data-up-pat="0"] { --up-pi:radial-gradient(circle, var(--up-sb) 2px, transparent 2.8px); --up-ps:22px 22px; }
+      html[data-up-pat="1"] { --up-pi:repeating-linear-gradient(45deg, var(--up-sb) 0 2px, transparent 2px 14px); --up-ps:auto; }
+      html[data-up-pat="2"] { --up-pi:linear-gradient(var(--up-sb) 1px, transparent 1px), linear-gradient(90deg, var(--up-sb) 1px, transparent 1px); --up-ps:26px 26px, 26px 26px; }
+      html[data-up-pat="3"] { --up-pi:radial-gradient(circle at 50% 100%, transparent 8px, var(--up-sb) 9px 10.5px, transparent 11.5px); --up-ps:26px 13px; }
+      html[data-up-pat="4"] { --up-pi:conic-gradient(var(--up-sb) 25%, transparent 0 50%, var(--up-sb) 0 75%, transparent 0); --up-ps:30px 30px; }
+      html[data-up-pat="5"] { --up-pi:linear-gradient(var(--up-sb) 2px, transparent 2px), linear-gradient(90deg, var(--up-sb) 2px, transparent 2px); --up-ps:4px 14px, 14px 4px; }
+      html[data-up-pat="6"] { --up-pi:linear-gradient(45deg, transparent 46%, var(--up-sb) 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, var(--up-sb) 46% 54%, transparent 54%); --up-ps:24px 24px, 24px 24px; }
+      nav[data-up-sb]::after { content:''; position:absolute; inset:0; z-index:41; pointer-events:none; opacity:.17;
+        background-image:var(--up-pi); background-size:var(--up-ps);
+        -webkit-mask-image:linear-gradient(180deg, transparent 5%, #000 85%); mask-image:linear-gradient(180deg, transparent 5%, #000 85%); }
       html[data-up-bg] body::after { content:''; position:fixed; inset:0; z-index:30; pointer-events:none;
         background:radial-gradient(ellipse 90% 50% at 50% 0%, color-mix(in srgb,var(--up-sb) 24%,transparent), transparent 72%),
                    color-mix(in srgb,var(--up-sb) 6%,transparent); }
-      html[data-up-bg]::after { content:var(--up-em); position:fixed; right:22px; bottom:96px; font-size:210px; line-height:1;
-        opacity:.06; pointer-events:none; z-index:31; transform:rotate(-10deg); }
+      html[data-up-bg]::after { content:''; position:fixed; inset:0; z-index:31; pointer-events:none; opacity:.06;
+        background-image:var(--up-pi); background-size:var(--up-ps);
+        -webkit-mask-image:linear-gradient(180deg, transparent, #000 90%); mask-image:linear-gradient(180deg, transparent, #000 90%); }
       #up-themes { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:8px 0 28px; position:relative; z-index:1; }
       #up-themes button { all:unset; cursor:pointer; width:42px; height:42px; border-radius:50%; display:grid; place-items:center;
         font-size:20px; background:#ffffff14; border:2px solid transparent; }
@@ -1032,12 +1041,13 @@
     const sbc = SB_ON ? (tk !== 'auto' ? THEMES[tk].ac[0] : (ap ? look(ap.name).color : '')) : '';
     const sb = [...document.querySelectorAll('nav')].find((n) => n.querySelector('a[href="/projects"], a[href="/recents"], a[href*="/chat/"]'));
     document.querySelectorAll('nav[data-up-sb]').forEach((n) => { if (n !== sb || !sbc) { delete n.dataset.upSb; n.style.removeProperty('--up-sb'); } });
-    const emo = sbc && ap ? look(ap.name).icon : '';
     if (sbc) {
       h.dataset.upBg = '1';
       h.style.setProperty('--up-sb', sbc);
-      h.style.setProperty('--up-em', '"' + (!emo || emo.startsWith('flag') ? '✈️' : emo) + '"');
-    } else { delete h.dataset.upBg; }
+      let ph = 0;
+      for (const ch of ap ? ap.name : '') ph = (ph * 31 + ch.charCodeAt(0)) >>> 0;
+      h.dataset.upPat = String(ph % 7);
+    } else { delete h.dataset.upBg; delete h.dataset.upPat; }
     if (sb && sbc) {
       sb.dataset.upSb = '1';
       sb.style.setProperty('--up-sb', sbc);
