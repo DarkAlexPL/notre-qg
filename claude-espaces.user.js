@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.32
+// @version      3.33
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -950,7 +950,7 @@
     noel:   { e: '🎄', n: 'Noël',    ac: ['#dc2626', '#16a34a'], neige: true },
     sobre:  { e: '⚪', n: 'Sobre',   ac: ['#9ca3af', '#d1d5db'] },
   };
-  const themeNow = () => { const t = localStorage.getItem('up.theme') || 'auto'; return THEMES[t] ? t : 'auto'; };
+  const themeNow = () => 'auto';   // thèmes au choix retirés : la couleur vient toujours du projet
   const MOTS = [
     'Une chose après l\'autre, et tout avance.', 'Aujourd\'hui est un bon jour pour bien ranger.',
     'Petit pas par petit pas, on y arrive.', 'Ensemble, c\'est plus simple.', 'Un peu d\'ordre, beaucoup de calme.',
@@ -1070,30 +1070,7 @@
         home.prepend(sn);
       }
     }
-    // Pastilles de thème, toujours en bas de l'accueil
-    let th = document.getElementById('up-themes');
-    if (home && !th) {
-      th = document.createElement('div');
-      th.id = 'up-themes';
-      Object.entries(THEMES).forEach(([k, t]) => {
-        const b = document.createElement('button');
-        b.textContent = t.e;
-        b.title = t.n;
-        b.setAttribute('aria-label', 'Thème ' + t.n);
-        if (k === tk) b.className = 'on';
-        b.onclick = () => {
-          localStorage.setItem('up.theme', k);
-          ['up-motd', 'up-snow', 'up-themes'].forEach((id) => { const x = document.getElementById(id); if (x) x.remove(); });
-          embellir();
-        };
-        th.appendChild(b);
-      });
-      home.appendChild(th);
-    } else if (home && th && home.lastElementChild !== th) {
-      const mm = document.getElementById('up-motd');
-      if (mm) home.appendChild(mm);   // mot du jour puis pastilles, toujours sous les tuiles
-      home.appendChild(th);
-    }
+    // (plus de pastilles de thème)
   }
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Fond de barre latérale : ' + (SB_ON ? 'désactiver' : 'activer'), () => { localStorage.setItem('up.sb', SB_ON ? '0' : '1'); location.reload(); });
