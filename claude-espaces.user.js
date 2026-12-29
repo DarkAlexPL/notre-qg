@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.47
+// @version      3.48
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -1247,6 +1247,25 @@
     toast('Contrôle Archives\n' + L.join('\n'), 40000);
   }
 
+  // Supprime les anciens « … / Archives » VIDES (jamais le projet « Archives », jamais un projet qui contient une discussion)
+  async function supprimerAnciensArchives() {
+    await loadOrg();
+    const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
+    const chats = await toutesDiscussions();
+    const vides = allP.filter((p) => p.name.trim() !== ARCH_NOM && /\/\s*Archives$/i.test(p.name.trim()) && !chats.some((c) => projUuid(c) === p.uuid));
+    const pleins = allP.filter((p) => p.name.trim() !== ARCH_NOM && /\/\s*Archives$/i.test(p.name.trim())).length - vides.length;
+    if (!vides.length) { toast('Aucun ancien projet « … / Archives » vide à supprimer.' + (pleins ? ' (' + pleins + ' contiennent encore des discussions : lance d\'abord le rangement.)' : ''), 8000); return; }
+    if (!confirm('Supprimer définitivement ' + vides.length + ' anciens projets « … / Archives » VIDES ?\n\n' + vides.slice(0, 20).map((p) => '• ' + p.name.trim()).join('\n') + '\n\nLe projet « Archives » et ses discussions ne sont pas touchés. Action irréversible.')) return;
+    toast('Suppression en cours…', 60000);
+    let ok = 0, ko = 0, erreur = '';
+    for (const p of vides) {
+      try { await aj('DELETE', `/organizations/${orgId}/projects/${p.uuid}`); ok++; }
+      catch (e) { ko++; erreur = erreur || e.message; }
+    }
+    toast('Anciens Archives : ✓ ' + ok + ' supprimé(s)' + (ko ? '  ✗ ' + ko + ' (' + erreur + ')' : ''), 20000);
+    await loadProjects().catch(() => {});
+  }
+
   // ---------- Renommer les discussions : liste à copier, puis noms à coller ----------
   function fenetre(titre, texte, bouton, action, lecture) {
     const old = document.getElementById('up-modal'); if (old) old.remove();
@@ -1360,6 +1379,7 @@
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Archives : ranger (30 jours, automatique)', () => archiverVieilles().catch((e) => toast('Archives : ' + e.message, 10000)));
     GM_registerMenuCommand('Archives : vérifier (lecture seule)', () => verifierArchives().catch((e) => toast('Contrôle : ' + e.message, 10000)));
+    GM_registerMenuCommand('Archives : supprimer les anciens sous-projets vides', () => supprimerAnciensArchives().catch((e) => toast('Suppression : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : copier la liste (pour renommer)', () => listePourRenommer().catch((e) => toast('Liste : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : coller les nouveaux noms', appliquerNoms);
   }
