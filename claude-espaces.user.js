@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.45
+// @version      3.46
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -106,6 +106,9 @@
 
   // Projets à ne pas afficher sur l'accueil (ils restent dans Claude)
   const HIDE = ['Comment utiliser Claude'];
+  // Un seul projet « Archives » ; les anciens « … / Archives » sont repris dedans puis masqués
+  const ARCH_NOM = 'Archives';
+  const estArch = (p) => { const n = (p.name || '').trim(); return n === ARCH_NOM || /\/\s*Archives$/i.test(n); };
 
   // Voyages pas pour tout de suite : projets rangés dans Voyage mais cachés tant qu'on ne part pas.
   // Une tuile « Je pars en voyage » (dossier Voyage) les affiche ou les recache.
@@ -249,7 +252,7 @@
     await loadOrg();
     projects = list(await api(`/organizations/${orgId}/projects`))
       .filter((p) => !p.archived_at)
-      .filter((p) => !HIDE.some((h) => p.name.trim().toLowerCase() === h.toLowerCase()))
+      .filter((p) => !HIDE.some((h) => p.name.trim().toLowerCase() === h.toLowerCase()) && !estArch(p))
       .filter((p) => paysVisibles() || !estPaysCache(p.name))
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   }
@@ -1173,46 +1176,50 @@
     return l;
   }
   const projUuid = (c) => c.project_uuid || (c.project && c.project.uuid) || '';
+  // L'origine de chaque discussion archivée est notée dans la description du projet « Archives » : ORIG:{"o":[noms],"c":{id8:index}}
+  const lireOrig = (p) => { try { const m = String(p.description || '').match(/ORIG:(\{[\s\S]*\})\s*$/); const o = m ? JSON.parse(m[1]) : null; return o && o.o && o.c ? o : { o: [], c: {} }; } catch (e) { return { o: [], c: {} }; } };
+  const origTexte = (orig) => 'Anciennes discussions rangées automatiquement. Ne pas modifier la ligne ci-dessous.\nORIG:' + JSON.stringify(orig);
   async function archiverVieilles(auto) {
     await loadOrg();
     const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
     const byId = new Map(allP.map((p) => [p.uuid, p]));
-    const days = 30, filtre = '';  // automatique : 30 jours, tous les projets, sans question
+    const days = 30;  // automatique : 30 jours, tous les projets, sans question
     const cut = Date.now() - days * 86400000;
     const chats = await toutesDiscussions();
-    const todo = new Map();
+    let arch = allP.find((p) => p.name.trim() === ARCH_NOM);
+    const todo = [];  // { c, origine }
     for (const c of chats) {
-      const pu = projUuid(c), pr = byId.get(pu);
-      if (!pr || /\/\s*Archives$/i.test(pr.name.trim())) continue;
-      if (filtre && !pr.name.trim().toLowerCase().startsWith(filtre)) continue;
+      const pr = byId.get(projUuid(c));
+      if (!pr) continue;
+      const nom = pr.name.trim();
+      if (nom === ARCH_NOM) continue;
+      if (/\/\s*Archives$/i.test(nom)) { todo.push({ c, origine: nom.replace(/\s*\/\s*Archives$/i, '') }); continue; }  // reprise des anciens sous-projets
       if (c.is_starred || KEEP.some((k) => (c.name || '').toLowerCase().includes(k.toLowerCase()))) continue;
       if (new Date(c.updated_at || c.created_at).getTime() > cut) continue;
-      if (!todo.has(pu)) todo.set(pu, []);
-      todo.get(pu).push(c);
+      todo.push({ c, origine: nom });
     }
-    const n = [...todo.values()].reduce((a, b) => a + b.length, 0);
-    if (!n) { if (auto) return; toast('Archives : rien à archiver (' + chats.length + ' discussions lues, aucune plus vieille que ' + days + ' jours).', 8000); return; }
-    const lignes = [...todo].slice(0, 14).map(([pu, a]) => '• ' + byId.get(pu).name.trim() + ' / Archives : ' + a.length);
+    if (!todo.length) { if (auto) return; toast('Archives : rien à archiver (' + chats.length + ' discussions lues, aucune plus vieille que ' + days + ' jours).', 8000); return; }
     toast('Archivage en cours…', 60000);
     const res = []; let ok = 0, ko = 0, erreur = '';
-    for (const [pu, arr] of todo) {
-      const parent = byId.get(pu).name.trim();
-      const nom = parent + ' / Archives';
-      let ar = allP.find((p) => p.name.trim() === nom);
-      try {
-        if (!ar) {
-          ar = await aj('POST', `/organizations/${orgId}/projects`, { name: nom, description: 'Anciennes discussions de « ' + parent + ' ».', is_private: true });
-          allP.push(ar);
-          try { await aj('PUT', `/organizations/${orgId}/projects/${ar.uuid}`, { name: nom, description: ar.description || '', is_starred: false }); } catch (e) { /* désépinglage au mieux */ }
-          res.push('+ créé : ' + nom);
-        }
-      } catch (e) { ko += arr.length; erreur = erreur || e.message; res.push('✗ ' + nom + ' : ' + e.message); continue; }
-      for (const c of arr) {
-        try { await aj('PUT', `/organizations/${orgId}/chat_conversations/${c.uuid}`, { project_uuid: ar.uuid }); ok++; }
-        catch (e) { ko++; erreur = erreur || e.message; }
+    try {
+      if (!arch) {
+        arch = await aj('POST', `/organizations/${orgId}/projects`, { name: ARCH_NOM, description: origTexte({ o: [], c: {} }), is_private: true });
+        res.push('+ créé : ' + ARCH_NOM);
       }
+      const orig = lireOrig(arch);
+      for (const t of todo) {
+        let i = orig.o.indexOf(t.origine);
+        if (i < 0) { orig.o.push(t.origine); i = orig.o.length - 1; }
+        orig.c[t.c.uuid.slice(0, 8)] = i;
+      }
+      // on note les origines AVANT de déplacer : si ça échoue, rien n'est déplacé
+      await aj('PUT', `/organizations/${orgId}/projects/${arch.uuid}`, { name: ARCH_NOM, description: origTexte(orig), is_starred: false });
+    } catch (e) { toast('Archives : impossible de préparer le projet « Archives » (' + e.message + '). Rien n\'a été déplacé.', 15000); return; }
+    for (const t of todo) {
+      try { await aj('PUT', `/organizations/${orgId}/chat_conversations/${t.c.uuid}`, { project_uuid: arch.uuid }); ok++; }
+      catch (e) { ko++; erreur = erreur || e.message; }
     }
-    toast('Archives\n' + res.slice(0, 12).join('\n') + '\n✓ ' + ok + ' déplacée(s)' + (ko ? '  ✗ ' + ko + ' (' + erreur + ')' : '') + '\nVérifie que les nouveaux projets Archives ne sont pas épinglés.', 30000);
+    toast('Archives\n' + res.join('\n') + (res.length ? '\n' : '') + '✓ ' + ok + ' déplacée(s)' + (ko ? '  ✗ ' + ko + ' (' + erreur + ')' : '') + '\nVérifie que le projet Archives n\'est pas épinglé.', 30000);
     await loadProjects().catch(() => {});
   }
 
@@ -1280,7 +1287,7 @@
       await loadOrg();
       const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
       const byName = new Map(allP.map((p) => [p.name.trim(), p]));
-      const archs = new Map(allP.filter((p) => /\/\s*Archives$/i.test(p.name.trim())).map((p) => [p.uuid, p]));
+      const archs = new Map(allP.filter(estArch).map((p) => [p.uuid, p]));
       const chats = (await toutesDiscussions()).filter((c) => archs.has(projUuid(c)))
         .sort((a, b) => String(b.created_at || b.updated_at).localeCompare(String(a.created_at || a.updated_at)));
       if (!chats.length) { info.textContent = 'Aucune discussion archivée pour le moment.'; return; }
@@ -1290,7 +1297,10 @@
       box.appendChild(q);
       const groups = new Map();
       for (const c of chats) {
-        const nom = archs.get(projUuid(c)).name.trim().replace(/\s*\/\s*Archives$/i, '');
+        const ap = archs.get(projUuid(c));
+        let nom;
+        if (ap.name.trim() === ARCH_NOM) { const o = lireOrig(ap); const i = o.c[c.uuid.slice(0, 8)]; nom = i != null && o.o[i] ? o.o[i] : '(origine inconnue)'; }
+        else nom = ap.name.trim().replace(/\s*\/\s*Archives$/i, '');
         if (!groups.has(nom)) groups.set(nom, []);
         groups.get(nom).push(c);
       }
