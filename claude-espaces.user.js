@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claude Espaces – by Zante
 // @namespace    Zante Alex
-// @version      3.46
+// @version      3.47
 // @description  Accueil en espaces et sous-projets pour claude.ai : tuiles animées, symboles, descriptions, artéfacts, et choix du projet pour chaque nouvelle discussion. Ne supprime rien.
 // @author       Alex – ZANTE
 // @match        https://claude.ai/*
@@ -1223,6 +1223,30 @@
     await loadProjects().catch(() => {});
   }
 
+  // Contrôle (lecture seule) : compte, origines, doublons, anciens sous-projets vides
+  async function verifierArchives() {
+    await loadOrg();
+    const allP = list(await api(`/organizations/${orgId}/projects`)).filter((p) => !p.archived_at);
+    const chats = await toutesDiscussions();
+    const uniques = allP.filter((p) => p.name.trim() === ARCH_NOM);
+    const anciens = allP.filter((p) => p.name.trim() !== ARCH_NOM && /\/\s*Archives$/i.test(p.name.trim()));
+    const nb = (p) => chats.filter((c) => projUuid(c) === p.uuid).length;
+    const L = [];
+    L.push(uniques.length === 1 ? '✓ 1 seul projet « Archives »' : '✗ ' + uniques.length + ' projets « Archives » (doublon !)');
+    for (const u of uniques) {
+      const o = lireOrig(u), ids = chats.filter((c) => projUuid(c) === u.uuid);
+      const inconnu = ids.filter((c) => { const i = o.c[c.uuid.slice(0, 8)]; return i == null || !o.o[i]; }).length;
+      L.push((uniques.length > 1 ? '[' + u.uuid.slice(0, 4) + '] ' : '') + ids.length + ' discussions archivées' + (inconnu ? ' — ✗ ' + inconnu + ' sans origine connue' : ' — ✓ toutes avec origine'));
+      L.push(u.is_starred ? '✗ épinglé : à désépingler' : '✓ non épinglé');
+    }
+    const pleins = anciens.filter((p) => nb(p) > 0);
+    L.push('Anciens « … / Archives » : ' + anciens.length + (pleins.length ? ' — ✗ ' + pleins.length + ' pas vides (' + pleins.map((p) => nb(p)).join('+') + ' disc.)' : ' — ✓ tous vides, supprimables'));
+    const vieilles = chats.filter((c) => { const pr = allP.find((p) => p.uuid === projUuid(c)); return pr && !estArch(pr) && !c.is_starred && !KEEP.some((k) => (c.name || '').toLowerCase().includes(k.toLowerCase())) && new Date(c.updated_at || c.created_at).getTime() < Date.now() - 30 * 86400000; }).length;
+    L.push(vieilles ? '✗ ' + vieilles + ' discussions de plus de 30 jours pas encore rangées' : '✓ aucune vieille discussion hors archives');
+    L.push(chats.length + ' discussions lues au total.');
+    toast('Contrôle Archives\n' + L.join('\n'), 40000);
+  }
+
   // ---------- Renommer les discussions : liste à copier, puis noms à coller ----------
   function fenetre(titre, texte, bouton, action, lecture) {
     const old = document.getElementById('up-modal'); if (old) old.remove();
@@ -1335,6 +1359,7 @@
 
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Archives : ranger (30 jours, automatique)', () => archiverVieilles().catch((e) => toast('Archives : ' + e.message, 10000)));
+    GM_registerMenuCommand('Archives : vérifier (lecture seule)', () => verifierArchives().catch((e) => toast('Contrôle : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : copier la liste (pour renommer)', () => listePourRenommer().catch((e) => toast('Liste : ' + e.message, 10000)));
     GM_registerMenuCommand('Discussions : coller les nouveaux noms', appliquerNoms);
   }
